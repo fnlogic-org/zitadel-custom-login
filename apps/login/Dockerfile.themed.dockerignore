@@ -1,0 +1,25 @@
+# Dependencies and build artifacts
+**/node_modules
+**/.next
+**/dist
+**/*.tsbuildinfo
+
+# Nx cache and workspace data
+.nx
+**/.nx
+
+# VCS and local tooling
+.git
+.superpowers
+
+# Environment files (keep tracked apps/login/.env required by build script's rm)
+**/.env
+!apps/login/.env
+**/.env.*
+
+# Coverage and test outputs
+**/coverage
+coverage.txt
+profile*.cov
+**/test-results
+**/playwright-report
