@@ -211,7 +211,7 @@
 }
 
 [data-login-theme="highrank"] button[e2e],
-[data-login-theme="highrank"] button[type="button"] {
+[data-login-theme="highrank"] button[type="button"]:not([data-testid="submit-button"]) {
   height: 48px;
   border-radius: 12px;
   background: var(--lt-card, #fffefa);
@@ -273,7 +273,11 @@
 .dark [data-login-theme="highrank"] input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) {
   background: var(--lt-dark-page, #151714);
   color: var(--lt-dark-text, #fffefa);
-  border-color: var(--lt-dark-input-border, #555d49);
+  border-color: var(--lt-dark-line, #3f463c);
+}
+
+.dark [data-login-theme="highrank"] input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):focus {
+  border-color: var(--lt-lime-dark, #a8ce2c);
 }
 
 .dark [data-login-theme="highrank"] [data-testid="submit-button"] {
@@ -282,8 +286,8 @@
 }
 
 .dark [data-login-theme="highrank"] button[e2e],
-.dark [data-login-theme="highrank"] button[type="button"] {
+.dark [data-login-theme="highrank"] button[type="button"]:not([data-testid="submit-button"]) {
   background: var(--lt-dark-card, #20241d);
   color: var(--lt-dark-text, #fffefa);
-  border-color: var(--lt-dark-input-border, #555d49);
+  border-color: var(--lt-dark-line, #3f463c);
 }
