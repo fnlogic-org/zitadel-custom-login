@@ -15,15 +15,19 @@ vi.mock("@/lib/theme-hooks", () => ({
 const branding = { lightTheme: { logoUrl: "https://x/logo.png" } } as any;
 
 function cases() {
-  const two = (
-    <>
-      <h1>T</h1>
-      <form>F</form>
-    </>
-  );
   return {
-    "two children with branding": <DynamicTheme branding={branding}>{two}</DynamicTheme>,
-    "two children without branding": <DynamicTheme>{two}</DynamicTheme>,
+    "two children with branding": (
+      <DynamicTheme branding={branding}>
+        <h1>T</h1>
+        <form>F</form>
+      </DynamicTheme>
+    ),
+    "two children without branding": (
+      <DynamicTheme>
+        <h1>T</h1>
+        <form>F</form>
+      </DynamicTheme>
+    ),
     "one child": (
       <DynamicTheme>
         <form>F</form>
