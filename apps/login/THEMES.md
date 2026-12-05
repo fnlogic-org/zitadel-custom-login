@@ -1,0 +1,137 @@
+# Themed Login
+
+This fork of Zitadel's Login V2 gives each OIDC app its own look. Sign-in behaviour is unchanged. It tracks upstream tag `v4.20.4` on the branch `themed-login`.
+
+Design: `fnlogic-org/infra`, `docs/superpowers/specs/2026-12-05-themed-login-design.md`.
+
+How it works, in short:
+
+- The proxy reads the OIDC client id from the auth request and picks an app entry, then a theme.
+- The theme supplies a `Frame` (page shell) and one component per screen. Screens receive three slots: `intro`, `form`, `logo`.
+- Copy and colour tokens can be set per theme and per app.
+- The `zitadel` theme renders stock markup. Apps without an entry get it.
+
+New code is in `apps/login/src/themes/` and `apps/login/public/themes/<name>/`.
+
+## Upstream files we touched
+
+Everything else under `apps/login` that is not listed here is new, or untouched upstream code.
+
+| File | Why |
+| --- | --- |
+| `apps/login/src/app/(login)/layout.tsx` | Renders the request's theme `Frame`, loads its stylesheet and writes the app's tokens. Replaces the stock page shell. |
+| `apps/login/src/components/dynamic-theme.tsx` | Now a server component. Hands the page's children to the theme's screen instead of choosing the layout itself. |
+| `apps/login/src/proxy.ts` | Looks up the app by client id and sets the theme headers and cookie for the request. |
+| `apps/login/src/i18n/request.ts` | Merges theme and app copy between the locale messages and the organisation's custom texts. |
+| `apps/login/eslint.config.mjs` | Adds the lint zones: themes cannot import sign-in logic or other themes. |
+| `apps/login/package.json` | Adds the `test-themes` script. |
+
+New files outside `src/themes`: `apps/login/Dockerfile.themed`, `apps/login/Dockerfile.themed.dockerignore`, `.github/workflows/themed-login.yml`, `apps/login/public/themes/`.
+
+## Commands
+
+Run everything natively on Windows, from `C:\Users\cnmid\repos\login`:
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm nx run-many --target generate --projects @zitadel/proto @zitadel/client
+pnpm nx run @zitadel/client:build
+```
+
+Then, in `apps/login`:
+
+```powershell
+pnpm vitest --run
+pnpm eslint .
+```
+
+Theme tests alone: `pnpm test-themes`.
+
+`corepack enable` fails here with EPERM. Skip it; `pnpm` is already on the PATH.
+
+`src/lib/server/api.test.ts` needs a POSIX shell and `openssl`, so it can fail on Windows. Run the full suite in the Linux container (Task 9 used this):
+
+```powershell
+docker run --rm -v C:\Users\cnmid\repos\login:/src:ro node:22-bookworm bash -lc "mkdir /work && tar -C /src --exclude=node_modules --exclude=.nx --exclude=.git -cf - . | tar -C /work -xf - && cd /work && corepack enable && pnpm install --frozen-lockfile && pnpm nx run-many --target generate --projects @zitadel/proto @zitadel/client && pnpm nx run @zitadel/client:build && cd apps/login && pnpm vitest --run"
+```
+
+Last result: 95 files, 1352 tests passed.
+
+## Add an app
+
+Edit `apps/login/src/themes/apps.ts` and add an entry to `appEntries`:
+
+- `key`: a unique name.
+- `clientId`: the OIDC client id from Zitadel. Must be unique.
+- `theme`: a name from `registry.ts`.
+- `label`, `siteUrl` (optional): shown by the theme's `Frame`.
+- `tokens` (optional): light and dark colours, plus CSS `vars` for the theme's stylesheet. See `HIGHRANK_TOKENS`.
+- `copy` (optional): message overrides per locale. Every key must exist in `locales/en.json`. App copy wins over theme copy.
+
+`apps.test.ts` checks that keys and client ids are unique. `copy.test.ts` checks the copy keys.
+
+Organisation texts set in Zitadel still win over theme and app copy.
+
+## Add a theme
+
+1. Create `apps/login/src/themes/<name>/theme.tsx` and export `theme`, which satisfies `Theme` in `contract.ts`: a `Frame`, a component for every name in `SCREEN_NAMES`, and optionally `stylesheet` and `copy`.
+2. Register it in `registry.ts`.
+3. Put the stylesheet at `apps/login/public/themes/<name>/theme.css`. Set `stylesheet: "themes/<name>/theme.css"`. Fonts go next to it, with their licence.
+4. Put copy overrides in `apps/login/src/themes/<name>/messages/<locale>.json`.
+5. Run `pnpm test-themes`. `contract.test.tsx` runs every registered theme, and it fails if a slot is missing or rendered twice.
+
+Rules the linter enforces (`lint-zones.test.ts` checks them):
+
+- A theme cannot import `src/app`, `src/lib/server`, `src/lib/actions`, `src/i18n`, `src/proxy.ts` or any component that calls actions.
+- A theme cannot import another theme. It may import `contract.ts`.
+- Code outside `src/themes` reaches a theme only through `registry.ts`.
+
+Test files are exempt from these zones.
+
+## Upgrade to a new upstream version
+
+Replace `vX.Y.Z` with the new version.
+
+```powershell
+git fetch upstream --tags
+git switch -c update-login-vX.Y.Z themed-login
+git merge --no-ff vX.Y.Z
+```
+
+Resolve conflicts in the touched files above. Then run the install, generate, build, test and lint commands from [Commands](#commands).
+
+What fails, and what it means:
+
+| Upstream change | Failing test | Fix |
+| --- | --- | --- |
+| A page is added, removed or moved under `src/app` | `src/themes/screens.test.ts` | Update the route table in `screens.ts`. For a new screen, also add it to `SCREEN_NAMES` in `contract.ts` and to every theme. |
+| A theme is missing a screen or slot | `src/themes/contract.test.tsx` | Add the screen component, or render each slot once. |
+| A locale key is renamed or removed | `src/themes/copy.test.ts` | Update the key in theme or app copy. |
+| A component starts importing `@/lib/actions` | `src/themes/lint-zones.test.ts` | Add it to `actionComponents` in `eslint.config.mjs`. |
+| Stock markup changes | `src/themes/zitadel/stock-markup.test.tsx` | Review the snapshot diff. The `zitadel` theme must stay equal to stock. |
+
+Then tag the result `vX.Y.Z-themed.1` (for a rebuild without an upstream change, `-themed.2` and so on). The tag starts the image build.
+
+## Image
+
+`apps/login/Dockerfile.themed` builds the image. `.github/workflows/themed-login.yml` runs on tags `v*-themed.*` and pushes `ghcr.io/fnlogic-org/login:<tag>`. The build runs `test-themes` before it compiles.
+
+The image serves under `/ui/v2/themed`.
+
+Local build, from the repo root:
+
+```powershell
+docker build -f apps\login\Dockerfile.themed -t login-themed:local .
+```
+
+A local `docker build` ships `apps/login/.env` as it is on disk. Upstream tracks that file and its build needs it. Never put secrets in it. Release images are built by CI from a tag.
+
+## Known differences from stock
+
+- **Loading skeleton.** While the page loads, the skeleton uses the stock 440px column. The language and colour switch row sits in the `Frame` row (`px-4`, full width from `md`). Stock puts it under the 440px column. This shows only during loading.
+
+## Release record
+
+| Tag | Upstream commit | Fork commit | Image digest | Tested against | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| `v4.20.4-themed.1` | `384bb9ec96b501ad39dc232ee2061a40fe180bbd` | TBD (Task 12) | TBD (Task 12) | TBD (Task 12) | TBD (Task 12) |
