@@ -60,9 +60,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Suspense
                 fallback={
                   <theme.Frame languageSwitcher={null} colorModeSwitch={<ThemeSwitch />} app={null}>
-                    <Skeleton>
-                      <div className="h-40"></div>
-                    </Skeleton>
+                    <div className="relative mx-auto w-full max-w-[440px]">
+                      <Skeleton>
+                        <div className="h-40"></div>
+                      </Skeleton>
+                    </div>
                   </theme.Frame>
                 }
               >

@@ -2,34 +2,59 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { SCREEN_NAMES } from "./contract";
-import { screenFromPathname } from "./screens";
+import { SCREEN_ROUTES, screenFromPathname } from "./screens";
 
 const loginDir = path.resolve(__dirname, "../app/(login)");
 
-function pagePathnames(): string[] {
-  return (readdirSync(loginDir, { recursive: true, encoding: "utf8" }) as string[])
+// Route patterns exactly as the folders read, e.g. "/otp/[method]/set".
+function pagePatterns(dir: string = loginDir): string[] {
+  return (readdirSync(dir, { recursive: true, encoding: "utf8" }) as string[])
     .map((entry) => entry.split(path.sep).join("/"))
     .filter((entry) => entry.endsWith("/page.tsx"))
     .map((entry) => "/" + entry.slice(0, -"/page.tsx".length));
 }
 
-function withSamples(pathname: string): string {
-  return pathname.replace("[provider]", "google").replace("[method]", "time-based");
-}
-
-describe("screenFromPathname", () => {
-  test("every login page maps to a screen and no screen name is unused", () => {
-    const pathnames = pagePathnames();
-    expect(pathnames.length).toBeGreaterThan(0);
-
-    const unmapped = pathnames.filter((p) => screenFromPathname(withSamples(p)) === undefined);
-    expect(unmapped).toEqual([]);
-
-    const used = new Set(pathnames.map((p) => screenFromPathname(withSamples(p))));
-    expect([...used].sort()).toEqual([...SCREEN_NAMES].sort());
+describe("SCREEN_ROUTES", () => {
+  test("has exactly one entry per page on disk", () => {
+    const onDisk = pagePatterns();
+    expect(onDisk.length).toBeGreaterThan(0);
+    expect(Object.keys(SCREEN_ROUTES).sort()).toEqual([...onDisk].sort());
   });
 
-  test("unknown pathname is undefined", () => {
-    expect(screenFromPathname("/nope")).toBeUndefined();
+  test("a page missing from the table is detected", () => {
+    const onDisk = [...pagePatterns(), "/otp/new"];
+    expect(Object.keys(SCREEN_ROUTES).sort()).not.toEqual(onDisk.sort());
+  });
+
+  test("values are exactly SCREEN_NAMES", () => {
+    const values = Object.values(SCREEN_ROUTES);
+    expect(new Set(values).size).toBe(values.length);
+    expect([...values].sort()).toEqual([...SCREEN_NAMES].sort());
+  });
+});
+
+describe("screenFromPathname", () => {
+  test.each([
+    ["/loginname", "loginname"],
+    ["/otp/time-based", "otp"],
+    ["/otp/time-based/set", "otp-set"],
+    ["/idp/google/failure", "idp-failure"],
+    ["/idp/ldap", "idp-ldap"],
+    ["/idp", "idp"],
+    ["/device/consent", "device-consent"],
+    ["/verify/success", "verify-success"],
+  ])("%s -> %s", (pathname, screen) => {
+    expect(screenFromPathname(pathname)).toBe(screen);
+  });
+
+  test("every table pattern resolves to its own screen", () => {
+    for (const [pattern, screen] of Object.entries(SCREEN_ROUTES)) {
+      const sample = pattern.replace("[provider]", "google").replace("[method]", "time-based");
+      expect(screenFromPathname(sample), pattern).toBe(screen);
+    }
+  });
+
+  test.each(["/nope", "/otp//set", "/otp/time-based/nope", "/"])("%s is undefined", (pathname) => {
+    expect(screenFromPathname(pathname)).toBeUndefined();
   });
 });
