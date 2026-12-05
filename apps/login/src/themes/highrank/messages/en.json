@@ -1,0 +1,16 @@
+{
+  "common": {
+    "title": "Login with HighRank"
+  },
+  "idp": {
+    "signInWithZitadel": "Sign in with HighRank"
+  },
+  "register": {
+    "description": "Create your HighRank account."
+  },
+  "device": {
+    "request": {
+      "disclaimer": "By clicking Allow, you allow {appName} and HighRank to use your information in accordance with their respective terms of service and privacy policies. You can revoke this access at any time."
+    }
+  }
+}

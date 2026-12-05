@@ -2,6 +2,7 @@ import type { Theme } from "./contract";
 
 export const themes = {
   zitadel: () => import("./zitadel/theme"),
+  highrank: () => import("./highrank/theme"),
 } satisfies Record<string, () => Promise<{ theme: Theme }>>;
 
 export type ThemeName = keyof typeof themes;
