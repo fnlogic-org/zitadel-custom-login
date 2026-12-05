@@ -1,5 +1,6 @@
 import type { Messages } from "./contract";
 import type { ThemeName } from "./registry";
+import type { Tokens } from "./tokens";
 
 export interface AppEntry {
   key: string;
@@ -8,6 +9,7 @@ export interface AppEntry {
   label: string;
   siteUrl?: string;
   copy?: Partial<Record<string, Messages>>;
+  tokens?: Tokens;
 }
 
 export const appEntries: AppEntry[] = [];

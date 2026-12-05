@@ -8,7 +8,9 @@ import ThemeSwitch from "@/components/theme-switch";
 import { LANGS, getLanguage } from "@/lib/i18n";
 import { getServiceConfig } from "@/lib/server/service-url";
 import { getAllowedLanguages } from "@/lib/server/zitadel";
+import type { FrameApp } from "@/themes/contract";
 import { getRequestTheme } from "@/themes/request";
+import { ThemeTokens } from "@/themes/tokens";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -29,7 +31,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const _headers = await headers();
   const { serviceConfig } = getServiceConfig(_headers);
-  const { name, theme } = await getRequestTheme();
+  const { name, theme, app } = await getRequestTheme();
+  const frameApp: FrameApp | null = app ? { key: app.key, label: app.label, siteUrl: app.siteUrl } : null;
 
   let languages = LANGS;
   try {
@@ -57,9 +60,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               />
             )}
             <div data-login-theme={name}>
+              <ThemeTokens tokens={app?.tokens} />
               <Suspense
                 fallback={
-                  <theme.Frame languageSwitcher={null} colorModeSwitch={<ThemeSwitch />} app={null}>
+                  <theme.Frame languageSwitcher={null} colorModeSwitch={<ThemeSwitch />} app={frameApp}>
                     <div className="relative mx-auto w-full max-w-[440px]">
                       <Skeleton>
                         <div className="h-40"></div>
@@ -72,7 +76,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <theme.Frame
                     languageSwitcher={<LanguageSwitcher languages={languages} />}
                     colorModeSwitch={<ThemeSwitch />}
-                    app={null}
+                    app={frameApp}
                   >
                     {children}
                   </theme.Frame>
