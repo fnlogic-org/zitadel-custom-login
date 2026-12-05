@@ -64,7 +64,8 @@ Edit `apps/login/src/themes/apps.ts` and add an entry to `appEntries`:
 - `key`: a unique name.
 - `clientId`: the OIDC client id from Zitadel. Must be unique.
 - `theme`: a name from `registry.ts`.
-- `label`, `siteUrl` (optional): shown by the theme's `Frame`.
+- `label`: required. Shown by the theme's `Frame`.
+- `siteUrl` (optional): shown by the theme's `Frame`.
 - `tokens` (optional): light and dark colours, plus CSS `vars` for the theme's stylesheet. See `HIGHRANK_TOKENS`.
 - `copy` (optional): message overrides per locale. Every key must exist in `locales/en.json`. App copy wins over theme copy.
 
@@ -77,7 +78,7 @@ Organisation texts set in Zitadel still win over theme and app copy.
 1. Create `apps/login/src/themes/<name>/theme.tsx` and export `theme`, which satisfies `Theme` in `contract.ts`: a `Frame`, a component for every name in `SCREEN_NAMES`, and optionally `stylesheet` and `copy`.
 2. Register it in `registry.ts`.
 3. Put the stylesheet at `apps/login/public/themes/<name>/theme.css`. Set `stylesheet: "themes/<name>/theme.css"`. Fonts go next to it, with their licence.
-4. Put copy overrides in `apps/login/src/themes/<name>/messages/<locale>.json`.
+4. For copy overrides, put the JSON in `apps/login/src/themes/<name>/messages/<locale>.json` and register a loader in the theme: `copy: { en: () => import("./messages/en.json") }`. A file that is not listed under `copy` is never loaded.
 5. Run `pnpm test-themes`. `contract.test.tsx` runs every registered theme, and it fails if a slot is missing or rendered twice.
 
 Rules the linter enforces (`lint-zones.test.ts` checks them):
@@ -104,13 +105,19 @@ What fails, and what it means:
 
 | Upstream change | Failing test | Fix |
 | --- | --- | --- |
-| A page is added, removed or moved under `src/app` | `src/themes/screens.test.ts` | Update the route table in `screens.ts`. For a new screen, also add it to `SCREEN_NAMES` in `contract.ts` and to every theme. |
+| A page is added, removed or moved under `src/app/(login)` | `src/themes/screens.test.ts` | Update the route table in `screens.ts`. For a new screen, also add it to `SCREEN_NAMES` in `contract.ts` and to every theme. |
 | A theme is missing a screen or slot | `src/themes/contract.test.tsx` | Add the screen component, or render each slot once. |
-| A locale key is renamed or removed | `src/themes/copy.test.ts` | Update the key in theme or app copy. |
+| A locale key used by a theme or app copy override is renamed or removed | `src/themes/copy.test.ts` | Update the key in that copy. Keys that no override uses are not checked. |
 | A component starts importing `@/lib/actions` | `src/themes/lint-zones.test.ts` | Add it to `actionComponents` in `eslint.config.mjs`. |
-| Stock markup changes | `src/themes/zitadel/stock-markup.test.tsx` | Review the snapshot diff. The `zitadel` theme must stay equal to stock. |
+| Upstream changes the markup of a screen | none reliably | `stock-markup.test.tsx` compares the fork's own `zitadel` theme with a saved snapshot, not with current upstream markup, so an upstream change can pass unnoticed. On upgrade, diff upstream's `dynamic-theme.tsx` and the page markup against the `zitadel` theme by hand. If the snapshot changes, review the diff, including the side-by-side case, before you update it. |
 
-Then tag the result `vX.Y.Z-themed.1` (for a rebuild without an upstream change, `-themed.2` and so on). The tag starts the image build.
+Then tag the result `vX.Y.Z-themed.1` (for a rebuild without an upstream change, `-themed.2` and so on). A local tag does not start the build. The workflow runs when the tag is pushed:
+
+```powershell
+git push origin vX.Y.Z-themed.1
+```
+
+Pushing needs the owner's go-ahead.
 
 ## Image
 
