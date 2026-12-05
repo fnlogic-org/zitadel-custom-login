@@ -4,8 +4,15 @@ import { createLogger } from "@/lib/server/logger";
 import { getServiceConfig } from "@/lib/server/service-url";
 import { NextRequest, NextResponse } from "next/server";
 import { getIframeOrigins } from "./lib/server/security-settings";
+import { getAuthRequest } from "./lib/server/zitadel";
+import { applyLoginTheme } from "./themes/proxy-theme";
+import { createClientIdCache } from "./themes/resolve";
 
 const logger = createLogger("middleware");
+const cachedLookup = createClientIdCache<ReturnType<typeof getServiceConfig>["serviceConfig"]>(
+  (authRequestId, sc) => getAuthRequest({ serviceConfig: sc!, authRequestId }).then((r) => r.authRequest?.clientId),
+  { scopeOf: (sc) => sc?.instanceHost ?? "" },
+);
 
 export const config = {
   matcher: ["/.well-known/:path*", "/oauth/:path*", "/oidc/:path*", "/idps/callback/:path*", "/saml/:path*", "/:path*"],
@@ -64,10 +71,13 @@ export async function proxy(request: NextRequest) {
   const isMatched = proxyPaths.some((prefix) => request.nextUrl.pathname.startsWith(prefix));
 
   if (!isMatched) {
-    return NextResponse.next({
+    const decorate = await applyLoginTheme(request, requestHeaders, (id) => cachedLookup(id, serviceConfig));
+    const response = NextResponse.next({
       request: { headers: requestHeaders },
       headers: responseHeaders,
     });
+    decorate(response);
+    return response;
   }
 
   // Proxy-specific headers

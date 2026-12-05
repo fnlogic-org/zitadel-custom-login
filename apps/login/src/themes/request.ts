@@ -1,18 +1,19 @@
 import "server-only";
 
 import { headers } from "next/headers";
+import { findAppByKey, type AppEntry } from "./apps";
 import type { ScreenName, Theme } from "./contract";
+import { LOGIN_APP_HEADER, LOGIN_PATHNAME_HEADER, LOGIN_THEME_HEADER } from "./proxy-theme";
 import { DEFAULT_THEME, isThemeName, loadTheme, type ThemeName } from "./registry";
 import { FALLBACK_SCREEN, screenFromPathname } from "./screens";
 
-export const LOGIN_APP_HEADER = "x-login-app";
-export const LOGIN_THEME_HEADER = "x-login-theme";
-export const LOGIN_PATHNAME_HEADER = "x-login-pathname";
+export { LOGIN_APP_HEADER, LOGIN_PATHNAME_HEADER, LOGIN_THEME_HEADER };
 
 export async function getRequestTheme(): Promise<{
   name: ThemeName;
   theme: Theme;
   appKey: string | null;
+  app: AppEntry | null;
   screen: ScreenName;
 }> {
   let themeHeader: string | null = null;
@@ -32,6 +33,7 @@ export async function getRequestTheme(): Promise<{
     name,
     theme: await loadTheme(name),
     appKey: appHeader || null,
+    app: (appHeader && findAppByKey(appHeader)) || null,
     screen: (pathname && screenFromPathname(pathname)) || FALLBACK_SCREEN,
   };
 }

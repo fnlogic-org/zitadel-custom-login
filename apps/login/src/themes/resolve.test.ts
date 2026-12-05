@@ -1,0 +1,107 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+
+const entry = vi.hoisted(() => ({ key: "demo", clientId: "client-1", theme: "zitadel" as const, label: "Demo" }));
+
+vi.mock("./apps", () => ({
+  appEntries: [entry],
+  findAppByClientId: (id: string) => (id === entry.clientId ? entry : undefined),
+  findAppByKey: (key: string) => (key === entry.key ? entry : undefined),
+}));
+
+import { createClientIdCache, resolveLoginTheme } from "./resolve";
+
+const unknownApp = { app: null, theme: "zitadel", source: "default" };
+
+describe("resolveLoginTheme", () => {
+  test("oidc request with a registered client uses the app", async () => {
+    const r = await resolveLoginTheme({
+      requestId: "oidc_x",
+      cookieAppKey: null,
+      lookupClientId: async () => "client-1",
+    });
+    expect(r).toEqual({ app: entry, theme: "zitadel", source: "app" });
+  });
+
+  test("oidc request with an unregistered client ignores another app's cookie", async () => {
+    const r = await resolveLoginTheme({
+      requestId: "oidc_x",
+      cookieAppKey: "demo",
+      lookupClientId: async () => "other",
+    });
+    expect(r).toEqual(unknownApp);
+  });
+
+  test.each(["saml_x", "device_x"])("%s ignores the cookie", async (requestId) => {
+    const lookup = vi.fn(async () => "client-1");
+    const r = await resolveLoginTheme({ requestId, cookieAppKey: "demo", lookupClientId: lookup });
+    expect(r).toEqual(unknownApp);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  test("no request id and a known cookie uses the cookie app", async () => {
+    const r = await resolveLoginTheme({ requestId: null, cookieAppKey: "demo", lookupClientId: async () => undefined });
+    expect(r).toEqual({ app: entry, theme: "zitadel", source: "cookie" });
+  });
+
+  test("no request id and an unknown cookie is stock", async () => {
+    const r = await resolveLoginTheme({ requestId: null, cookieAppKey: "gone", lookupClientId: async () => undefined });
+    expect(r).toEqual(unknownApp);
+  });
+
+  test("no request id and no cookie is stock", async () => {
+    const r = await resolveLoginTheme({ requestId: null, cookieAppKey: null, lookupClientId: async () => undefined });
+    expect(r).toEqual(unknownApp);
+  });
+
+  test("a throwing lookup gives the stock theme", async () => {
+    const r = await resolveLoginTheme({
+      requestId: "oidc_x",
+      cookieAppKey: "demo",
+      lookupClientId: async () => {
+        throw new Error("zitadel down");
+      },
+    });
+    expect(r).toEqual(unknownApp);
+  });
+});
+
+describe("createClientIdCache", () => {
+  beforeEach(() => vi.useRealTimers());
+
+  test("caches successes", async () => {
+    const lookup = vi.fn(async () => "client-1");
+    const cached = createClientIdCache(lookup);
+    await resolveLoginTheme({ requestId: "oidc_x", cookieAppKey: null, lookupClientId: cached });
+    await resolveLoginTheme({ requestId: "oidc_x", cookieAppKey: null, lookupClientId: cached });
+    expect(lookup).toHaveBeenCalledTimes(1);
+  });
+
+  test("does not cache failures", async () => {
+    const lookup = vi.fn().mockRejectedValueOnce(new Error("boom")).mockResolvedValue("client-1");
+    const cached = createClientIdCache(lookup);
+    const first = await resolveLoginTheme({ requestId: "oidc_x", cookieAppKey: null, lookupClientId: cached });
+    const second = await resolveLoginTheme({ requestId: "oidc_x", cookieAppKey: null, lookupClientId: cached });
+    expect(first.source).toBe("default");
+    expect(second.source).toBe("app");
+    expect(lookup).toHaveBeenCalledTimes(2);
+  });
+
+  test("expires entries after the ttl", async () => {
+    vi.useFakeTimers();
+    const lookup = vi.fn(async () => "client-1");
+    const cached = createClientIdCache(lookup, { ttlMs: 1000 });
+    await cached("a");
+    vi.advanceTimersByTime(1001);
+    await cached("a");
+    expect(lookup).toHaveBeenCalledTimes(2);
+  });
+
+  test("evicts the oldest entry beyond max", async () => {
+    const lookup = vi.fn(async () => "client-1");
+    const cached = createClientIdCache(lookup, { max: 1 });
+    await cached("a");
+    await cached("b");
+    await cached("a");
+    expect(lookup).toHaveBeenCalledTimes(3);
+  });
+});
