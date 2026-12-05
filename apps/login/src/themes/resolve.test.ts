@@ -8,11 +8,12 @@ vi.mock("./apps", () => ({
   findAppByKey: (key: string) => (key === entry.key ? entry : undefined),
 }));
 
-import { createClientIdCache, resolveLoginTheme } from "./resolve";
+import { CLIENT_ID_LOOKUP_TIMEOUT_MS, createClientIdCache, resolveLoginTheme } from "./resolve";
 
 const unknownApp = { app: null, theme: "zitadel", source: "default" };
 
 describe("resolveLoginTheme", () => {
+  beforeEach(() => vi.useRealTimers());
   test("oidc request with a registered client uses the app", async () => {
     const r = await resolveLoginTheme({
       requestId: "oidc_x",
@@ -63,6 +64,25 @@ describe("resolveLoginTheme", () => {
     });
     expect(r).toEqual(unknownApp);
   });
+
+  test("a stalled lookup times out to the stock theme", async () => {
+    expect(CLIENT_ID_LOOKUP_TIMEOUT_MS).toBe(1500);
+    vi.useFakeTimers();
+    const pending = resolveLoginTheme({
+      requestId: "oidc_x",
+      cookieAppKey: "demo",
+      lookupClientId: () => new Promise(() => {}),
+    });
+    await vi.advanceTimersByTimeAsync(CLIENT_ID_LOOKUP_TIMEOUT_MS);
+    expect(await pending).toEqual(unknownApp);
+  });
+
+  test("empty requestId is treated as absent so the cookie applies", async () => {
+    const lookup = vi.fn(async () => "client-1");
+    const r = await resolveLoginTheme({ requestId: "", cookieAppKey: "demo", lookupClientId: lookup });
+    expect(r).toEqual({ app: entry, theme: "zitadel", source: "cookie" });
+    expect(lookup).not.toHaveBeenCalled();
+  });
 });
 
 describe("createClientIdCache", () => {
@@ -78,6 +98,16 @@ describe("createClientIdCache", () => {
 
   test("does not cache failures", async () => {
     const lookup = vi.fn().mockRejectedValueOnce(new Error("boom")).mockResolvedValue("client-1");
+    const cached = createClientIdCache(lookup);
+    const first = await resolveLoginTheme({ requestId: "oidc_x", cookieAppKey: null, lookupClientId: cached });
+    const second = await resolveLoginTheme({ requestId: "oidc_x", cookieAppKey: null, lookupClientId: cached });
+    expect(first.source).toBe("default");
+    expect(second.source).toBe("app");
+    expect(lookup).toHaveBeenCalledTimes(2);
+  });
+
+  test("does not cache undefined", async () => {
+    const lookup = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValue("client-1");
     const cached = createClientIdCache(lookup);
     const first = await resolveLoginTheme({ requestId: "oidc_x", cookieAppKey: null, lookupClientId: cached });
     const second = await resolveLoginTheme({ requestId: "oidc_x", cookieAppKey: null, lookupClientId: cached });
