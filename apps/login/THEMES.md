@@ -30,7 +30,7 @@ New files outside `src/themes`: `apps/login/Dockerfile.themed`, `apps/login/Dock
 
 ## Commands
 
-Run everything natively on Windows, from `C:\Users\cnmid\repos\login`:
+Run everything natively on Windows, from the repository root:
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -49,10 +49,10 @@ Theme tests alone: `pnpm test-themes`.
 
 `corepack enable` fails here with EPERM. Skip it; `pnpm` is already on the PATH.
 
-`src/lib/server/api.test.ts` needs a POSIX shell and `openssl`, so it can fail on Windows. Run the full suite in the Linux container (Task 9 used this):
+`src/lib/server/api.test.ts` needs a POSIX shell and `openssl`, so it can fail on Windows. Run the full suite from the repository root in the Linux container (Task 9 used this):
 
 ```powershell
-docker run --rm -v C:\Users\cnmid\repos\login:/src:ro node:22-bookworm bash -lc "mkdir /work && tar -C /src --exclude=node_modules --exclude=.nx --exclude=.git -cf - . | tar -C /work -xf - && cd /work && corepack enable && pnpm install --frozen-lockfile && pnpm nx run-many --target generate --projects @zitadel/proto @zitadel/client && pnpm nx run @zitadel/client:build && cd apps/login && pnpm vitest --run"
+docker run --rm -v ${PWD}:/src:ro node:22-bookworm bash -lc "mkdir /work && tar -C /src --exclude=node_modules --exclude=.nx --exclude=.git -cf - . | tar -C /work -xf - && cd /work && corepack enable && pnpm install --frozen-lockfile && pnpm nx run-many --target generate --projects @zitadel/proto @zitadel/client && pnpm nx run @zitadel/client:build && cd apps/login && pnpm vitest --run"
 ```
 
 Last result: 95 files, 1352 tests passed.
@@ -123,7 +123,7 @@ Pushing needs the owner's go-ahead.
 
 ## Image
 
-`apps/login/Dockerfile.themed` builds the image. `.github/workflows/themed-login.yml` runs on tags `v*-themed.*` and pushes `ghcr.io/fnlogic-org/login:<tag>`. The build runs `test-themes` before it compiles. The workflow then starts the built image and runs `apps/login/checks/themed-smoke.mjs` in it: `/healthy` must answer (it needs no Zitadel; `/ready` would fail in CI without a signing secret and an API), and `/themes/highrank/theme.css` (`text/css`) and one highrank font must return 200. It pushes only if that passes. The Dockerfile copies `public/` to `apps/login/public` because the server runs from there; the upstream build script only copies it to `/app/public`, which would leave the theme assets as 404s.
+`apps/login/Dockerfile.themed` builds the image. `.github/workflows/themed-login.yml` runs on tags `v*-themed.*` and pushes `ghcr.io/fnlogic-org/zitadel-custom-login:<tag>`. The build runs `test-themes` before it compiles. The workflow then starts the built image and runs `apps/login/checks/themed-smoke.mjs` in it: `/healthy` must answer (it needs no Zitadel; `/ready` would fail in CI without a signing secret and an API), and `/themes/highrank/theme.css` (`text/css`) and one highrank font must return 200. It pushes only if that passes. The Dockerfile copies `public/` to `apps/login/public` because the server runs from there; the upstream build script only copies it to `/app/public`, which would leave the theme assets as 404s.
 
 The server exits at start-up without API credentials, so the container needs dummy ones: `ZITADEL_API_URL=http://127.0.0.1:1`, `ZITADEL_SERVICE_USER_TOKEN=dummy` and a 32-character `ZITADEL_SESSION_COOKIE_SECRET` (the workflow sets all three). With these the container stays up and the three checks pass without a Zitadel.
 
