@@ -161,4 +161,4 @@ Run these on dev against the exact tagged image. Local runs used a public-assets
 
 | Tag | Upstream commit | Fork commit | Image digest | Tested against | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| `v4.20.4-themed.1` | `384bb9ec96b501ad39dc232ee2061a40fe180bbd` | TBD (Task 12) | TBD (Task 12) | TBD (Task 12) | TBD (Task 12) |
+| `v4.20.4-themed.1` | `384bb9ec96b501ad39dc232ee2061a40fe180bbd` | `71b182f0c4da1c4347c4d7e3f75aff32090eac1c` | `sha256:ae39206360eda2d1435ac0cc432f05ec940bb99317aa350bedce9de9a226eed3` | Local isolated stack (Task 11b); dev release checks pending (G4) | [CI run 47627146214](https://github.com/fnlogic-org/zitadel-custom-login/actions/runs/47627146214) |
