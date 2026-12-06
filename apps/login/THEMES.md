@@ -125,6 +125,8 @@ Pushing needs the owner's go-ahead.
 
 `apps/login/Dockerfile.themed` builds the image. `.github/workflows/themed-login.yml` runs on tags `v*-themed.*` and pushes `ghcr.io/fnlogic-org/login:<tag>`. The build runs `test-themes` before it compiles. The workflow then starts the built image and runs `apps/login/checks/themed-smoke.mjs` in it: `/healthy` must answer (it needs no Zitadel; `/ready` would fail in CI without a signing secret and an API), and `/themes/highrank/theme.css` (`text/css`) and one highrank font must return 200. It pushes only if that passes. The Dockerfile copies `public/` to `apps/login/public` because the server runs from there; the upstream build script only copies it to `/app/public`, which would leave the theme assets as 404s.
 
+The server exits at start-up without API credentials, so the container needs dummy ones: `ZITADEL_API_URL=http://127.0.0.1:1`, `ZITADEL_SERVICE_USER_TOKEN=dummy` and a 32-character `ZITADEL_SESSION_COOKIE_SECRET` (the workflow sets all three). With these the container stays up and the three checks pass without a Zitadel.
+
 To run the same check against a running container (it needs no published port):
 
 ```powershell

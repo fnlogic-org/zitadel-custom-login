@@ -41,7 +41,8 @@ jobs:
       - name: Smoke test the image (app answers, highrank theme.css and a font are served)
         run: |
           docker run -d --name themed-smoke \
-            -e ZITADEL_API_URL=http://127.0.0.1:9 -e ZITADEL_SERVICE_USER_TOKEN=smoke \
+            -e ZITADEL_API_URL=http://127.0.0.1:1 -e ZITADEL_SERVICE_USER_TOKEN=dummy \
+            -e ZITADEL_SESSION_COOKIE_SECRET=smoke-session-cookie-secret-012 \
             ghcr.io/fnlogic-org/login:${{ github.ref_name }}
           docker exec -i themed-smoke node --input-type=module - http://localhost:3000/ui/v2/themed < apps/login/checks/themed-smoke.mjs || { docker logs themed-smoke; exit 1; }
           docker rm -f themed-smoke
