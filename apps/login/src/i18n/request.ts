@@ -3,7 +3,7 @@ import { mergeMessages } from "@/lib/server/merge-messages";
 import { getServiceConfig } from "@/lib/server/service-url";
 import { getAllowedLanguages, getHostedLoginTranslation } from "@/lib/server/zitadel";
 import type { Messages } from "@/themes/contract";
-import { composeMessages } from "@/themes/copy";
+import { composeMessages, hasCopy } from "@/themes/copy";
 import { getRequestTheme } from "@/themes/request";
 import { JsonObject } from "@zitadel/client";
 import { getRequestConfig } from "next-intl/server";
@@ -78,8 +78,14 @@ export default getRequestConfig(async () => {
       return undefined;
     }
   };
-  const instanceTexts = await fetchOwnTexts();
-  const organisationTexts = i18nOrganization ? await fetchOwnTexts(i18nOrganization) : undefined;
+  const { theme, app } = await getRequestTheme();
+  // Without theme or app copy the result is upstream's, so the own-text layers are not needed.
+  let instanceTexts: JsonObject | undefined;
+  let organisationTexts: JsonObject | undefined;
+  if (hasCopy(theme, app, locale)) {
+    instanceTexts = await fetchOwnTexts();
+    organisationTexts = i18nOrganization ? await fetchOwnTexts(i18nOrganization) : {};
+  }
 
   // Load locale messages, fall back to default language messages if locale not found
   let localeMessages;
@@ -95,7 +101,6 @@ export default getRequestConfig(async () => {
 
   const fallbackMessages = (await import(`../../locales/${fallback}.json`)).default;
   const stockMessages = mergeMessages(fallbackMessages, localeMessages);
-  const { theme, app } = await getRequestTheme();
 
   return {
     locale,

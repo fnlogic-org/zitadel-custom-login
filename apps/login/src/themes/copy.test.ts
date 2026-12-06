@@ -201,9 +201,41 @@ describe("copy overrides", () => {
       null,
       "en",
       { register: { description: "Create your Zitadel account." } },
-      undefined,
+      {},
     );
     expect((admin.register as Messages).description).toBe("Create your Zitadel account.");
+  });
+
+  test("a failed organisation-own call keeps the inherited organisation text over the instance text", async () => {
+    const highrank = await loadTheme("highrank");
+    const inherited = { loginname: { title: "Inherited org title" } };
+
+    const merged = await composeMessages(
+      en as Messages,
+      inherited,
+      highrank,
+      null,
+      "en",
+      { loginname: { title: "Instance title" } },
+      undefined,
+    );
+    expect((merged.loginname as Messages).title).toBe("Inherited org title");
+  });
+
+  test("the stock path ignores the own-text layers", async () => {
+    const stock = en as Messages;
+    const inherited = { error: { sessionExpired: "Server wording" } };
+
+    const merged = await composeMessages(
+      stock,
+      inherited,
+      zitadelTheme,
+      null,
+      "en",
+      { error: { sessionExpired: "Instance own" } },
+      { error: { sessionExpired: "Org own" } },
+    );
+    expect(merged).toEqual(mergeMessages(stock, inherited));
   });
   test("organisation texts win over theme and app copy for the same key", async () => {
     const theme: Theme = {
