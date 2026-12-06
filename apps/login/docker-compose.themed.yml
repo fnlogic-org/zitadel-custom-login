@@ -1,0 +1,33 @@
+services:
+  zitadel-custom-login:
+    # Per-app themed Login V2. Apps opt in through their OIDC app's loginVersion.loginV2.baseUri;
+    # the stock zitadel-login in the Zitadel stack stays the instance default.
+    build:
+      context: ../..
+      dockerfile: apps/login/Dockerfile.themed
+    user: "0"
+    environment:
+      ZITADEL_API_URL: http://zitadel:8080
+      NEXT_PUBLIC_BASE_PATH: /ui/v2/themed
+      ZITADEL_SERVICE_USER_TOKEN_FILE: /zitadel/bootstrap/login-client.pat
+      ZITADEL_SESSION_COOKIE_SECRET: ${ZITADEL_SESSION_COOKIE_SECRET:?must equal the Zitadel stack's}
+      CUSTOM_REQUEST_HEADERS: "host: ${ZITADEL_EXTERNALDOMAIN:?ZITADEL_EXTERNALDOMAIN must be set}"
+      NODE_ENV: production
+      EMAIL_VERIFICATION: "true"
+    volumes:
+      - zitadel_bootstrap:/zitadel/bootstrap:ro
+    networks:
+      internal-network:
+        aliases: [zitadel-custom-login]
+    restart: unless-stopped
+
+volumes:
+  zitadel_bootstrap:
+    # The Zitadel stack's bootstrap volume (holds login-client.pat). Read-only here.
+    name: ${ZITADEL_BOOTSTRAP_VOLUME:?name of the Zitadel stack's bootstrap volume}
+    external: true
+
+networks:
+  internal-network:
+    name: internal-network
+    external: true

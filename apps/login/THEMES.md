@@ -27,7 +27,7 @@ Everything else under `apps/login` that is not listed here is new, or untouched 
 | `apps/login/eslint.config.mjs` | Adds the lint zones: themes cannot import sign-in logic or other themes. |
 | `apps/login/package.json` | Adds the `test-themes` script. |
 
-New files outside `src/themes`: `apps/login/Dockerfile.themed`, `apps/login/Dockerfile.themed.dockerignore`, `.github/workflows/themed-login.yml`, `apps/login/public/themes/`.
+New files outside `src/themes`: `apps/login/Dockerfile.themed`, `apps/login/Dockerfile.themed.dockerignore`, `apps/login/docker-compose.themed.yml`, `apps/login/docker-compose.themed.local.yml`, `.github/workflows/themed-login.yml`, `apps/login/public/themes/`.
 
 ## Commands
 
@@ -114,7 +114,7 @@ What fails, and what it means:
 | A component starts importing `@/lib/actions` | `src/themes/lint-zones.test.ts` | Add it to `actionComponents` in `eslint.config.mjs`. |
 | Upstream changes the markup of a screen | none reliably | `stock-markup.test.tsx` compares the fork's own `zitadel` theme with a saved snapshot, not with current upstream markup, so an upstream change can pass unnoticed. On upgrade, diff upstream's `dynamic-theme.tsx` and the page markup against the `zitadel` theme by hand. If the snapshot changes, review the diff, including the side-by-side case, before you update it. |
 
-Then tag the result `vX.Y.Z-themed.1` (for a rebuild without an upstream change, `-themed.2` and so on). A local tag does not start the build. The workflow runs when the tag is pushed:
+Then tag the result `vX.Y.Z-themed.1` (for a rebuild without an upstream change, `-themed.2` and so on) as a named point in history. Pushing to `themed-login` auto-deploys development; pushing a tag runs the CI verification workflow (build gates and smoke check, no image push):
 
 ```powershell
 git push origin vX.Y.Z-themed.1
@@ -124,7 +124,7 @@ Pushing needs the owner's go-ahead.
 
 ## Image
 
-`apps/login/Dockerfile.themed` builds the image. `.github/workflows/themed-login.yml` runs on tags `v*-themed.*` and pushes `ghcr.io/fnlogic-org/zitadel-custom-login:<tag>`. The Docker build stage runs, in order: `pnpm install --frozen-lockfile`, proto generation and the `@zitadel/client` build, lint (`eslint .`), the full login unit suite (`vitest --run`) and `test-themes`, then the Next build, then `checks/app-mapping.mjs`. Any failure stops the build, so a tag cannot publish without them, and a local `docker build` is gated the same way. The mapping check fails if a `clientId` from `src/themes/apps.ts` is missing from the compiled output, which is what a stale build cache leaves behind. The workflow then starts the built image and runs `apps/login/checks/themed-smoke.mjs` in it: `/healthy` must answer (it needs no Zitadel; `/ready` would fail in CI without a signing secret and an API), and `/themes/highrank/theme.css` (`text/css`) and one highrank font must return 200. It pushes only if that passes. The Dockerfile copies `public/` to `apps/login/public` because the server runs from there; the upstream build script only copies it to `/app/public`, which would leave the theme assets as 404s.
+`apps/login/Dockerfile.themed` builds the image. The Dokploy stack builds it on the server from `themed-login`, and `.github/workflows/themed-login.yml` runs the same build and smoke check on tags `v*-themed.*` without pushing anywhere. The Docker build stage runs, in order: `pnpm install --frozen-lockfile`, proto generation and the `@zitadel/client` build, lint (`eslint .`), the full login unit suite (`vitest --run`) and `test-themes`, then the Next build, then `checks/app-mapping.mjs`. Any failure stops the build, so a failing gate leaves the running container in place, and a local `docker build` is gated the same way. The mapping check fails if a `clientId` from `src/themes/apps.ts` is missing from the compiled output, which is what a stale build cache leaves behind. The workflow then starts the built image and runs `apps/login/checks/themed-smoke.mjs` in it: `/healthy` must answer (it needs no Zitadel; `/ready` would fail in CI without a signing secret and an API), and `/themes/highrank/theme.css` (`text/css`) and one highrank font must return 200. The Dockerfile copies `public/` to `apps/login/public` because the server runs from there; the upstream build script only copies it to `/app/public`, which would leave the theme assets as 404s.
 
 The server exits at start-up without API credentials, so the container needs dummy ones: `ZITADEL_API_URL=http://127.0.0.1:1`, `ZITADEL_SERVICE_USER_TOKEN=dummy` and a 32-character `ZITADEL_SESSION_COOKIE_SECRET` (the workflow sets all three). With these the container stays up and the three checks pass without a Zitadel.
 
@@ -142,7 +142,22 @@ Local build, from the repo root:
 docker build -f apps\login\Dockerfile.themed -t login-themed:local .
 ```
 
-The build context excludes every `.env` file, `apps/login/.env` included, so local environment files and secrets never reach the image or its cache. Upstream tracks `apps/login/.env` and its build script removes it from the standalone output, so `Dockerfile.themed` writes the tracked defaults itself (`NEXT_PUBLIC_BASE_PATH`, `EMAIL_VERIFICATION`, `ZITADEL_API_URL`, `ZITADEL_SERVICE_USER_TOKEN_FILE`). If upstream changes that file on upgrade, update the `printf` in the Dockerfile to match. Release images are built by CI from a tag.
+Local run against the local Zitadel stack (`internal-network` and `zitadel_bootstrap`):
+
+```powershell
+docker compose -p zcl-local -f apps/login/docker-compose.themed.yml -f apps/login/docker-compose.themed.local.yml --env-file <env-file> up -d --build
+```
+
+The build context excludes every `.env` file, `apps/login/.env` included, so local environment files and secrets never reach the image or its cache. Upstream tracks `apps/login/.env` and its build script removes it from the standalone output, so `Dockerfile.themed` writes the tracked defaults itself (`NEXT_PUBLIC_BASE_PATH`, `EMAIL_VERIFICATION`, `ZITADEL_API_URL`, `ZITADEL_SERVICE_USER_TOKEN_FILE`). If upstream changes that file on upgrade, update the `printf` in the Dockerfile to match.
+
+## Deploy
+
+- **Stack:** `zitadel-custom-login`, its own Dokploy compose stack in the same project and environment as the Zitadel stack it serves, built on the server from `apps/login/docker-compose.themed.yml`.
+- **Environment:** `ZITADEL_SESSION_COOKIE_SECRET` (same value as the Zitadel stack; rotate both together), `ZITADEL_EXTERNALDOMAIN` (for example `dev-auth.fnroot.com`), and `ZITADEL_BOOTSTRAP_VOLUME` (the Zitadel stack's bootstrap volume name). All three are required (`:?`).
+- **Domain:** `dev-auth.fnroot.com`, path `/ui/v2/themed` → `zitadel-custom-login:3000`, HTTPS Let's Encrypt, `stripPath` off.
+- **Auto-deploy:** development tracks `themed-login` with auto-deploy on push. Production deploys by hand (never auto-deploys). Before the first deploy on a server, check free memory (≥ 4 GB) and free disk (≥ 15 GB).
+- **Health:** a deploy counts as good only when the container reaches `healthy` and `/ui/v2/themed/ready` and `theme.css` answer 200 through the domain.
+- **Rollback:** turn auto-deploy off, then stop the stack. Per-app rollback sets the OIDC app's `loginVersion.loginV2.baseUri` back to `/ui/v2/login`.
 
 ## Known differences from stock
 
@@ -150,7 +165,7 @@ The build context excludes every `.env` file, `apps/login/.env` included, so loc
 
 ## Release checklist (Task 12, G4)
 
-Run these on dev against the exact tagged image. Local runs used a public-assets workaround and no real Zitadel flows for some of them.
+Run these on dev against the deployed fork commit (not a tag). Local runs used a public-assets workaround and no real Zitadel flows for some of them.
 
 - The full stock-versus-themed matrix: every screen with an app that has an entry and one without.
 - A real expired auth request (not a simulated one): the themed error screen and the way back.
@@ -159,6 +174,6 @@ Run these on dev against the exact tagged image. Local runs used a public-assets
 
 ## Release record
 
-| Tag | Upstream commit | Fork commit | Image digest | Tested against | Evidence |
+| Tag | Upstream commit | Fork commit | Dokploy deployment | Tested against | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| `v4.20.4-themed.1` | `384bb9ec96b501ad39dc232ee2061a40fe180bbd` | `71b182f0c4da1c4347c4d7e3f75aff32090eac1c` | `sha256:ae39206360eda2d1435ac0cc432f05ec940bb99317aa350bedce9de9a226eed3` | Local isolated stack (Task 11b); dev release checks pending (G4) | [CI run 47627146214](https://github.com/fnlogic-org/zitadel-custom-login/actions/runs/47627146214) |
+| `v4.20.4-themed.1` | `384bb9ec96b501ad39dc232ee2061a40fe180bbd` | `71b182f0c4da1c4347c4d7e3f75aff32090eac1c` | none (GHCR image unused) | Local isolated stack (Task 11b); dev release checks pending (G4) | [CI run 47627146214](https://github.com/fnlogic-org/zitadel-custom-login/actions/runs/47627146214) |
