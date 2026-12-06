@@ -6,7 +6,7 @@ export function HighRankFrame({ children, languageSwitcher, colorModeSwitch, app
       <span className="hr-mark" aria-hidden="true">
         H
       </span>
-      <span className="hr-wordmark">HighRank</span>
+      <span className="hr-wordmark">{app?.label ?? "HighRank"}</span>
     </>
   );
 

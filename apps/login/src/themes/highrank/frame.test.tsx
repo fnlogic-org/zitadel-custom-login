@@ -54,4 +54,20 @@ describe("HighRankFrame", () => {
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByText("HighRank")).toBeInTheDocument();
   });
+
+  test("renders the app's label as the wordmark, and keeps the H mark", () => {
+    render(
+      <HighRankFrame
+        languageSwitcher={<span data-testid="language" />}
+        colorModeSwitch={<span data-testid="color" />}
+        app={{ key: "other", label: "Other Product" }}
+      >
+        <div data-testid="children" />
+      </HighRankFrame>,
+    );
+
+    expect(screen.getByText("Other Product")).toBeInTheDocument();
+    expect(screen.queryByText("HighRank")).toBeNull();
+    expect(screen.getByText("H")).toBeInTheDocument();
+  });
 });
