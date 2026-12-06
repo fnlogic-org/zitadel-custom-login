@@ -121,7 +121,13 @@ Pushing needs the owner's go-ahead.
 
 ## Image
 
-`apps/login/Dockerfile.themed` builds the image. `.github/workflows/themed-login.yml` runs on tags `v*-themed.*` and pushes `ghcr.io/fnlogic-org/login:<tag>`. The build runs `test-themes` before it compiles.
+`apps/login/Dockerfile.themed` builds the image. `.github/workflows/themed-login.yml` runs on tags `v*-themed.*` and pushes `ghcr.io/fnlogic-org/login:<tag>`. The build runs `test-themes` before it compiles. The workflow then starts the built image and runs `apps/login/checks/themed-smoke.mjs` in it: `/ready` must answer, and `/themes/highrank/theme.css` (`text/css`) and one highrank font must return 200. It pushes only if that passes. The Dockerfile copies `public/` to `apps/login/public` because the server runs from there; the upstream build script only copies it to `/app/public`, which would leave the theme assets as 404s.
+
+To run the same check against a running container (it needs no published port):
+
+```powershell
+Get-Content -Raw apps\login\checks\themed-smoke.mjs | docker exec -i <container> node --input-type=module - http://localhost:3000/ui/v2/themed
+```
 
 The image serves under `/ui/v2/themed`.
 

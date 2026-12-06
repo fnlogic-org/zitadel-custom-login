@@ -28,6 +28,9 @@ RUN addgroup --system --gid 1001 nodejs && \
 RUN mkdir -p /.env-file && touch /.env-file/.env && chown -R nextjs:nodejs /.env-file
 
 COPY --from=build --chown=nextjs:nodejs /src/apps/login/.next/standalone ./
+# The server runs with cwd /app/apps/login and serves public/ from there; the build script only
+# copies it to /app/public, which leaves /themes/<name>/theme.css and the fonts as 404s.
+COPY --from=build --chown=nextjs:nodejs /src/apps/login/public ./apps/login/public
 
 USER nextjs
 ENV HOSTNAME="::" \

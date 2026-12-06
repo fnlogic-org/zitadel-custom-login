@@ -28,15 +28,26 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push themed login image
-        id: build
+      - name: Build themed login image
         uses: docker/build-push-action@v6
         with:
           context: .
           file: apps/login/Dockerfile.themed
-          push: true
+          load: true
+          push: false
           tags: ghcr.io/fnlogic-org/login:${{ github.ref_name }}
           build-args: REVISION=${{ github.sha }}
+
+      - name: Smoke test the image (app answers, highrank theme.css and a font are served)
+        run: |
+          docker run -d --name themed-smoke \
+            -e ZITADEL_API_URL=http://127.0.0.1:9 -e ZITADEL_SERVICE_USER_TOKEN=smoke \
+            ghcr.io/fnlogic-org/login:${{ github.ref_name }}
+          docker exec -i themed-smoke node --input-type=module - http://localhost:3000/ui/v2/themed < apps/login/checks/themed-smoke.mjs || { docker logs themed-smoke; exit 1; }
+          docker rm -f themed-smoke
+
+      - name: Push themed login image
+        run: docker push ghcr.io/fnlogic-org/login:${{ github.ref_name }} | tee push.log
 
       - name: Write image digest to job summary
         run: |
@@ -44,5 +55,5 @@ jobs:
             echo "### Themed Login Image"
             echo ""
             echo "- Tag: \`ghcr.io/fnlogic-org/login:${{ github.ref_name }}\`"
-            echo "- Digest: \`${{ steps.build.outputs.digest }}\`"
+            echo "- Digest: \`$(grep -o 'sha256:[0-9a-f]*' push.log | tail -1)\`"
           } >> "$GITHUB_STEP_SUMMARY"
