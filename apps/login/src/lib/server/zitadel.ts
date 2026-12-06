@@ -101,9 +101,11 @@ export async function getHostedLoginTranslation({
   serviceConfig,
   organization,
   locale,
+  ignoreInheritance,
 }: WithServiceConfig<{
   organization?: string;
   locale?: string;
+  ignoreInheritance?: boolean;
 }>) {
   const fetcher = async () => {
     const settingsService: Client<typeof SettingsService> = await createServiceForHost(SettingsService, serviceConfig);
@@ -121,6 +123,7 @@ export async function getHostedLoginTranslation({
                 value: true,
               },
           locale: locale,
+          ignoreInheritance: ignoreInheritance ?? false,
         },
         {},
       )
@@ -130,7 +133,10 @@ export async function getHostedLoginTranslation({
   };
 
   return freshCache(
-    instanceCacheKey(serviceConfig, `getHostedLoginTranslation-${organization || "instance"}-${locale || "default"}`),
+    instanceCacheKey(
+      serviceConfig,
+      `getHostedLoginTranslation-${organization || "instance"}-${locale || "default"}${ignoreInheritance ? "-own" : ""}`,
+    ),
     fetcher,
     getTTLForKey("getHostedLoginTranslation", longCacheTTL),
   );

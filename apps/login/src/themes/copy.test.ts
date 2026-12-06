@@ -1,9 +1,10 @@
-import { describe, expect, test } from "vitest";
 import { mergeMessages } from "@/lib/server/merge-messages";
+import { describe, expect, test } from "vitest";
 import en from "../../locales/en.json";
+import fr from "../../locales/fr.json";
 import { appEntries, type AppEntry } from "./apps";
 import type { Messages, Theme } from "./contract";
-import { loadCopy, organisationTexts } from "./copy";
+import { composeMessages, loadCopy } from "./copy";
 import { loadTheme, themes, type ThemeName } from "./registry";
 import { theme as zitadelTheme } from "./zitadel/theme";
 
@@ -50,7 +51,9 @@ describe("copy overrides", () => {
       for (const [locale, messages] of Object.entries(entry.copy)) {
         if (!messages) continue;
         for (const path of leafPaths(messages)) {
-          expect(hasPath(en as Record<string, unknown>, path), `appEntries[${entry.key}].copy.${locale}: ${path}`).toBe(true);
+          expect(hasPath(en as Record<string, unknown>, path), `appEntries[${entry.key}].copy.${locale}: ${path}`).toBe(
+            true,
+          );
         }
       }
     }
@@ -93,13 +96,11 @@ describe("copy overrides", () => {
     });
   });
 
-  test("falls back to en copy when locale is missing", async () => {
+  test("theme and app copy never fall back into another locale", async () => {
     const theme: Theme = {
       ...zitadelTheme,
       copy: {
-        en: async () => ({
-          default: { common: { title: "Theme EN" } },
-        }),
+        en: async () => ({ default: { common: { title: "Theme EN" } } }),
       },
     };
     const app: AppEntry = {
@@ -107,50 +108,72 @@ describe("copy overrides", () => {
       clientId: "client-1",
       theme: "zitadel",
       label: "Demo",
-      copy: {
-        en: { common: { back: "App EN Back" } },
-      },
+      copy: { en: { common: { back: "App EN Back" } } },
     };
 
-    const copy = await loadCopy(theme, app, "fr");
-    expect(copy).toEqual({
-      common: {
-        title: "Theme EN",
-        back: "App EN Back",
-      },
-    });
+    expect(await loadCopy(theme, app, "fr")).toEqual({});
   });
 
-  test("hosted translations that only repeat the stock wording do not beat the highrank copy", async () => {
+  test("a French highrank page stays fully French", async () => {
     const highrank = await loadTheme("highrank");
-    const stock = en as Messages;
-    // Zitadel returns the full default catalogue for an organisation that customised nothing.
-    const hosted = structuredClone(stock) as Messages;
-    expect((hosted.register as Messages).description).toBe("Create your Zitadel account.");
+    const stock = mergeMessages(en, fr) as Messages;
 
-    const merged = mergeMessages(stock, await loadCopy(highrank, null, "en"), organisationTexts(hosted, stock)) as Messages;
+    const merged = await composeMessages(stock, highrank, null, "fr", undefined, undefined);
+    expect(merged).toEqual(stock);
+    expect((merged.register as Messages).description).toBe("Créez votre compte Zitadel.");
+    expect(JSON.stringify(merged)).not.toContain("HighRank");
+  });
+
+  test("highrank copy replaces the stock wording on its own locale", async () => {
+    const highrank = await loadTheme("highrank");
+    const merged = await composeMessages(en as Messages, highrank, null, "en", undefined, undefined);
     expect((merged.register as Messages).description).toBe("Create your HighRank account.");
     expect((merged.common as Messages).title).toBe("Login with HighRank");
-    // key names such as idp.signInWithZitadel are fine; only the wording matters
-    const values = JSON.stringify(merged).match(/:"[^"]*"/g) ?? [];
-    expect(values.filter((v) => /zitadel/i.test(v))).toEqual([]);
-
-    // what request.ts did before: hosted texts merged unfiltered, which brings the stock wording back
-    const unfiltered = mergeMessages(stock, await loadCopy(highrank, null, "en"), hosted) as Messages;
-    expect((unfiltered.register as Messages).description).toBe("Create your Zitadel account.");
   });
 
-  test("an organisation's own text still wins over the theme copy", async () => {
+  test("an admin text wins over the theme copy, also when it equals the stock wording", async () => {
     const highrank = await loadTheme("highrank");
     const stock = en as Messages;
-    const hosted = structuredClone(stock) as Messages;
-    (hosted.register as Messages).description = "Org register text";
-
-    const merged = mergeMessages(stock, await loadCopy(highrank, null, "en"), organisationTexts(hosted, stock)) as Messages;
-    expect((merged.register as Messages).description).toBe("Org register text");
-    expect((merged.common as Messages).title).toBe("Login with HighRank");
+    const merged = await composeMessages(
+      stock,
+      highrank,
+      null,
+      "en",
+      { register: { description: "Create your Zitadel account." } },
+      { common: { title: "Org title" } },
+    );
+    expect((merged.register as Messages).description).toBe("Create your Zitadel account.");
+    expect((merged.common as Messages).title).toBe("Org title");
   });
 
+  test("the organisation's texts win over the instance's texts", async () => {
+    const highrank = await loadTheme("highrank");
+    const merged = await composeMessages(
+      en as Messages,
+      highrank,
+      null,
+      "en",
+      { common: { title: "Instance title" }, loginname: { title: "Instance login" } },
+      { common: { title: "Org title" } },
+    );
+    expect((merged.common as Messages).title).toBe("Org title");
+    expect((merged.loginname as Messages).title).toBe("Instance login");
+  });
+
+  test("hosted keys that would change a prototype are ignored", async () => {
+    const highrank = await loadTheme("highrank");
+    const hosted = JSON.parse(
+      '{"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted":"yes"}},"register":{"__proto__":{"description":"x"},"title":"Org register"}}',
+    );
+    const merged = await composeMessages(en as Messages, highrank, null, "en", hosted, hosted);
+
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(Object.getPrototypeOf(merged)).toBe(Object.prototype);
+    expect((merged.register as Messages).title).toBe("Org register");
+    // the sibling keys survive instead of the merge replacing the catalogue
+    expect((merged.register as Messages).description).toBe("Create your HighRank account.");
+    expect((merged.loginname as Messages).title).toBe((en as Messages & { loginname: Messages }).loginname.title);
+  });
   test("organisation texts win over theme and app copy for the same key", async () => {
     const theme: Theme = {
       ...zitadelTheme,

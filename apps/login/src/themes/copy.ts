@@ -4,28 +4,27 @@ import { mergeMessages } from "@/lib/server/merge-messages";
 import type { AppEntry } from "./apps";
 import type { Messages, Theme } from "./contract";
 
-/**
- * The hosted login translations carry every text, so an organisation that customised nothing still
- * sends the stock wording, which would beat the theme's copy. Keeps only the texts that differ from
- * the stock catalogue, those are the organisation's own.
- */
-export function organisationTexts(hosted: Record<string, unknown> | null | undefined, stock: Record<string, unknown>): Messages {
-  const result: Messages = {};
-  for (const [key, value] of Object.entries(hosted ?? {})) {
-    const base = Object.hasOwn(stock, key) ? stock[key] : undefined;
-    if (value !== null && typeof value === "object" && !Array.isArray(value)) {
-      const nested = organisationTexts(value as Record<string, unknown>, base !== null && typeof base === "object" ? (base as Record<string, unknown>) : {});
-      if (Object.keys(nested).length) result[key] = nested;
-    } else if (typeof value === "string" && value !== base) {
-      result[key] = value;
-    }
-  }
-  return result;
+/** Theme and app copy apply only to the locale they are written for, never as a fallback into another one. */
+export async function loadCopy(theme: Theme, app: AppEntry | null, locale: string): Promise<Messages> {
+  const themeLoader = theme.copy?.[locale];
+  const themeCopy = themeLoader ? (await themeLoader()).default : undefined;
+  const appCopy = app?.copy?.[locale];
+  return mergeMessages(themeCopy, appCopy) as Messages;
 }
 
-export async function loadCopy(theme: Theme, app: AppEntry | null, locale: string): Promise<Messages> {
-  const themeLoader = theme.copy?.[locale] ?? theme.copy?.en;
-  const themeCopy = themeLoader ? (await themeLoader()).default : undefined;
-  const appCopy = app?.copy?.[locale] ?? app?.copy?.en;
-  return mergeMessages(themeCopy, appCopy) as Messages;
+/**
+ * Merge order: stock catalogue (en, then the locale), theme copy, app copy, the instance's own hosted
+ * texts, the organisation's own hosted texts. The hosted texts must be the ones an admin set, fetched
+ * with ignore_inheritance, so an admin text wins even when it equals the stock wording.
+ * mergeMessages skips keys that would change an object's prototype.
+ */
+export async function composeMessages(
+  stock: Messages,
+  theme: Theme,
+  app: AppEntry | null,
+  locale: string,
+  instanceTexts: Record<string, unknown> | null | undefined,
+  organisationTexts: Record<string, unknown> | null | undefined,
+): Promise<Messages> {
+  return mergeMessages(stock, await loadCopy(theme, app, locale), instanceTexts, organisationTexts) as Messages;
 }

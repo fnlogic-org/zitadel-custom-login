@@ -71,7 +71,9 @@ Edit `apps/login/src/themes/apps.ts` and add an entry to `appEntries`:
 
 `apps.test.ts` checks that keys and client ids are unique. `copy.test.ts` checks the copy keys.
 
-Organisation texts set in Zitadel still win over theme and app copy.
+Copy applies only to the locale it is written for. A locale without a copy file shows the stock texts for that locale (a French page stays French); copy is never used as an English fallback in another locale. To theme another locale, add `<locale>.json` and register it under `copy`.
+
+Merge order: stock `en`, stock locale, theme copy, app copy, the instance's own texts, the organisation's own texts. "Own" texts are what an admin saved in Zitadel: `request.ts` asks `GetHostedLoginTranslation` with `ignore_inheritance: true` once for the instance and, when `x-zitadel-i18n-organization` is set, once for the organisation. Zitadel then returns only the saved texts, not the default catalogue, so an admin text wins over theme and app copy even when it equals the stock wording. Keys named `__proto__`, `constructor` or `prototype` are skipped when merging.
 
 ## Add a theme
 
@@ -121,7 +123,7 @@ Pushing needs the owner's go-ahead.
 
 ## Image
 
-`apps/login/Dockerfile.themed` builds the image. `.github/workflows/themed-login.yml` runs on tags `v*-themed.*` and pushes `ghcr.io/fnlogic-org/login:<tag>`. The build runs `test-themes` before it compiles. The workflow then starts the built image and runs `apps/login/checks/themed-smoke.mjs` in it: `/ready` must answer, and `/themes/highrank/theme.css` (`text/css`) and one highrank font must return 200. It pushes only if that passes. The Dockerfile copies `public/` to `apps/login/public` because the server runs from there; the upstream build script only copies it to `/app/public`, which would leave the theme assets as 404s.
+`apps/login/Dockerfile.themed` builds the image. `.github/workflows/themed-login.yml` runs on tags `v*-themed.*` and pushes `ghcr.io/fnlogic-org/login:<tag>`. The build runs `test-themes` before it compiles. The workflow then starts the built image and runs `apps/login/checks/themed-smoke.mjs` in it: `/healthy` must answer (it needs no Zitadel; `/ready` would fail in CI without a signing secret and an API), and `/themes/highrank/theme.css` (`text/css`) and one highrank font must return 200. It pushes only if that passes. The Dockerfile copies `public/` to `apps/login/public` because the server runs from there; the upstream build script only copies it to `/app/public`, which would leave the theme assets as 404s.
 
 To run the same check against a running container (it needs no published port):
 

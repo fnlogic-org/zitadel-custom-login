@@ -50,6 +50,28 @@ describe("zitadel queries are case insensitive", () => {
     });
   });
 
+  describe("getHostedLoginTranslation", () => {
+    test("asks for the level's own texts only when ignoreInheritance is set", async () => {
+      const getHostedLoginTranslationMock = vi.fn().mockResolvedValue({ translations: { common: { title: "Org" } } });
+      mockCreateServiceForHost.mockResolvedValue({ getHostedLoginTranslation: getHostedLoginTranslationMock });
+
+      const { getHostedLoginTranslation } = await import("./zitadel");
+      await getHostedLoginTranslation({ serviceConfig, locale: "it", organization: "org-1", ignoreInheritance: true });
+      await getHostedLoginTranslation({ serviceConfig, locale: "es" });
+
+      expect(getHostedLoginTranslationMock.mock.calls[0][0]).toEqual({
+        level: { case: "organizationId", value: "org-1" },
+        locale: "it",
+        ignoreInheritance: true,
+      });
+      expect(getHostedLoginTranslationMock.mock.calls[1][0]).toEqual({
+        level: { case: "instance", value: true },
+        locale: "es",
+        ignoreInheritance: false,
+      });
+    });
+  });
+
   describe("listUsers", () => {
     test("should search login names ignoring case", async () => {
       const listUsersMock = vi.fn().mockResolvedValue({ result: [], details: {} });

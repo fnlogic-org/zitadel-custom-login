@@ -2,7 +2,8 @@ import { LANGS, LANGUAGE_COOKIE_NAME, LANGUAGE_HEADER_NAME } from "@/lib/i18n";
 import { mergeMessages } from "@/lib/server/merge-messages";
 import { getServiceConfig } from "@/lib/server/service-url";
 import { getAllowedLanguages, getHostedLoginTranslation } from "@/lib/server/zitadel";
-import { loadCopy, organisationTexts } from "@/themes/copy";
+import type { Messages } from "@/themes/contract";
+import { composeMessages } from "@/themes/copy";
 import { getRequestTheme } from "@/themes/request";
 import { JsonObject } from "@zitadel/client";
 import { getRequestConfig } from "next-intl/server";
@@ -54,22 +55,18 @@ export default getRequestConfig(async () => {
 
   const i18nOrganization = _headers.get("x-zitadel-i18n-organization") || ""; // You may need to set this header in middleware
 
-  let translations: JsonObject | Record<string, never> = {};
-  try {
-    const i18nJSON = await getHostedLoginTranslation({
-      serviceConfig,
-      locale,
-      organization: i18nOrganization,
-    });
-
-    if (i18nJSON) {
-      translations = i18nJSON;
+  // Only the texts an admin set at that level (ignore_inheritance), so the stock defaults that
+  // Zitadel merges into a full catalogue cannot beat the theme copy.
+  const fetchOwnTexts = async (organization?: string): Promise<JsonObject | undefined> => {
+    try {
+      return await getHostedLoginTranslation({ serviceConfig, locale, organization, ignoreInheritance: true });
+    } catch (error) {
+      console.warn("Error fetching custom translations:", error);
+      return undefined;
     }
-  } catch (error) {
-    console.warn("Error fetching custom translations:", error);
-  }
-
-  const customMessages = translations;
+  };
+  const instanceTexts = await fetchOwnTexts();
+  const organisationTexts = i18nOrganization ? await fetchOwnTexts(i18nOrganization) : undefined;
 
   // Load locale messages, fall back to default language messages if locale not found
   let localeMessages;
@@ -89,10 +86,13 @@ export default getRequestConfig(async () => {
 
   return {
     locale,
-    messages: mergeMessages(
-      stockMessages,
-      await loadCopy(theme, app, locale),
-      organisationTexts(customMessages, stockMessages),
-    ) as Record<string, string>,
+    messages: (await composeMessages(
+      stockMessages as Messages,
+      theme,
+      app,
+      locale,
+      instanceTexts,
+      organisationTexts,
+    )) as Record<string, string>,
   };
 });
