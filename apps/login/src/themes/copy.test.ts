@@ -3,7 +3,7 @@ import { mergeMessages } from "@/lib/server/merge-messages";
 import en from "../../locales/en.json";
 import { appEntries, type AppEntry } from "./apps";
 import type { Messages, Theme } from "./contract";
-import { loadCopy } from "./copy";
+import { loadCopy, organisationTexts } from "./copy";
 import { loadTheme, themes, type ThemeName } from "./registry";
 import { theme as zitadelTheme } from "./zitadel/theme";
 
@@ -119,6 +119,36 @@ describe("copy overrides", () => {
         back: "App EN Back",
       },
     });
+  });
+
+  test("hosted translations that only repeat the stock wording do not beat the highrank copy", async () => {
+    const highrank = await loadTheme("highrank");
+    const stock = en as Messages;
+    // Zitadel returns the full default catalogue for an organisation that customised nothing.
+    const hosted = structuredClone(stock) as Messages;
+    expect((hosted.register as Messages).description).toBe("Create your Zitadel account.");
+
+    const merged = mergeMessages(stock, await loadCopy(highrank, null, "en"), organisationTexts(hosted, stock)) as Messages;
+    expect((merged.register as Messages).description).toBe("Create your HighRank account.");
+    expect((merged.common as Messages).title).toBe("Login with HighRank");
+    // key names such as idp.signInWithZitadel are fine; only the wording matters
+    const values = JSON.stringify(merged).match(/:"[^"]*"/g) ?? [];
+    expect(values.filter((v) => /zitadel/i.test(v))).toEqual([]);
+
+    // what request.ts did before: hosted texts merged unfiltered, which brings the stock wording back
+    const unfiltered = mergeMessages(stock, await loadCopy(highrank, null, "en"), hosted) as Messages;
+    expect((unfiltered.register as Messages).description).toBe("Create your Zitadel account.");
+  });
+
+  test("an organisation's own text still wins over the theme copy", async () => {
+    const highrank = await loadTheme("highrank");
+    const stock = en as Messages;
+    const hosted = structuredClone(stock) as Messages;
+    (hosted.register as Messages).description = "Org register text";
+
+    const merged = mergeMessages(stock, await loadCopy(highrank, null, "en"), organisationTexts(hosted, stock)) as Messages;
+    expect((merged.register as Messages).description).toBe("Org register text");
+    expect((merged.common as Messages).title).toBe("Login with HighRank");
   });
 
   test("organisation texts win over theme and app copy for the same key", async () => {

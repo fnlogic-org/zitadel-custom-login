@@ -2,7 +2,7 @@ import { LANGS, LANGUAGE_COOKIE_NAME, LANGUAGE_HEADER_NAME } from "@/lib/i18n";
 import { mergeMessages } from "@/lib/server/merge-messages";
 import { getServiceConfig } from "@/lib/server/service-url";
 import { getAllowedLanguages, getHostedLoginTranslation } from "@/lib/server/zitadel";
-import { loadCopy } from "@/themes/copy";
+import { loadCopy, organisationTexts } from "@/themes/copy";
 import { getRequestTheme } from "@/themes/request";
 import { JsonObject } from "@zitadel/client";
 import { getRequestConfig } from "next-intl/server";
@@ -84,15 +84,15 @@ export default getRequestConfig(async () => {
   }
 
   const fallbackMessages = (await import(`../../locales/${fallback}.json`)).default;
+  const stockMessages = mergeMessages(fallbackMessages, localeMessages);
   const { theme, app } = await getRequestTheme();
 
   return {
     locale,
     messages: mergeMessages(
-      fallbackMessages,
-      localeMessages,
+      stockMessages,
       await loadCopy(theme, app, locale),
-      customMessages,
+      organisationTexts(customMessages, stockMessages),
     ) as Record<string, string>,
   };
 });
