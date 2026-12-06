@@ -77,6 +77,34 @@ describe("resolveLoginTheme", () => {
     expect(await pending).toEqual(unknownApp);
   });
 
+  test("a timed-out lookup's signal is aborted, and a finished lookup's is not", async () => {
+    vi.useFakeTimers();
+    let stalled: AbortSignal | undefined;
+    const pending = resolveLoginTheme({
+      requestId: "oidc_x",
+      cookieAppKey: null,
+      lookupClientId: (_id, signal) => {
+        stalled = signal;
+        return new Promise(() => {});
+      },
+    });
+    await vi.advanceTimersByTimeAsync(CLIENT_ID_LOOKUP_TIMEOUT_MS);
+    expect(await pending).toEqual(unknownApp);
+    expect(stalled).toBeDefined();
+    expect(stalled?.aborted).toBe(true);
+
+    let finished: AbortSignal | undefined;
+    await resolveLoginTheme({
+      requestId: "oidc_x",
+      cookieAppKey: null,
+      lookupClientId: async (_id, signal) => {
+        finished = signal;
+        return "client-1";
+      },
+    });
+    expect(finished?.aborted).toBe(false);
+  });
+
   test("empty requestId is treated as absent so the cookie applies", async () => {
     const lookup = vi.fn(async () => "client-1");
     const r = await resolveLoginTheme({ requestId: "", cookieAppKey: "demo", lookupClientId: lookup });
@@ -91,16 +119,32 @@ describe("createClientIdCache", () => {
   test("caches successes", async () => {
     const lookup = vi.fn(async () => "client-1");
     const cached = createClientIdCache(lookup);
-    await resolveLoginTheme({ requestId: "oidc_x", cookieAppKey: null, lookupClientId: cached });
-    await resolveLoginTheme({ requestId: "oidc_x", cookieAppKey: null, lookupClientId: cached });
+    await resolveLoginTheme({
+      requestId: "oidc_x",
+      cookieAppKey: null,
+      lookupClientId: (id, signal) => cached(id, undefined, signal),
+    });
+    await resolveLoginTheme({
+      requestId: "oidc_x",
+      cookieAppKey: null,
+      lookupClientId: (id, signal) => cached(id, undefined, signal),
+    });
     expect(lookup).toHaveBeenCalledTimes(1);
   });
 
   test("does not cache failures", async () => {
     const lookup = vi.fn().mockRejectedValueOnce(new Error("boom")).mockResolvedValue("client-1");
     const cached = createClientIdCache(lookup);
-    const first = await resolveLoginTheme({ requestId: "oidc_x", cookieAppKey: null, lookupClientId: cached });
-    const second = await resolveLoginTheme({ requestId: "oidc_x", cookieAppKey: null, lookupClientId: cached });
+    const first = await resolveLoginTheme({
+      requestId: "oidc_x",
+      cookieAppKey: null,
+      lookupClientId: (id, signal) => cached(id, undefined, signal),
+    });
+    const second = await resolveLoginTheme({
+      requestId: "oidc_x",
+      cookieAppKey: null,
+      lookupClientId: (id, signal) => cached(id, undefined, signal),
+    });
     expect(first.source).toBe("default");
     expect(second.source).toBe("app");
     expect(lookup).toHaveBeenCalledTimes(2);
@@ -109,8 +153,16 @@ describe("createClientIdCache", () => {
   test("does not cache undefined", async () => {
     const lookup = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValue("client-1");
     const cached = createClientIdCache(lookup);
-    const first = await resolveLoginTheme({ requestId: "oidc_x", cookieAppKey: null, lookupClientId: cached });
-    const second = await resolveLoginTheme({ requestId: "oidc_x", cookieAppKey: null, lookupClientId: cached });
+    const first = await resolveLoginTheme({
+      requestId: "oidc_x",
+      cookieAppKey: null,
+      lookupClientId: (id, signal) => cached(id, undefined, signal),
+    });
+    const second = await resolveLoginTheme({
+      requestId: "oidc_x",
+      cookieAppKey: null,
+      lookupClientId: (id, signal) => cached(id, undefined, signal),
+    });
     expect(first.source).toBe("default");
     expect(second.source).toBe("app");
     expect(lookup).toHaveBeenCalledTimes(2);

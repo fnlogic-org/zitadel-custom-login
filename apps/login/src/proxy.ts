@@ -10,7 +10,8 @@ import { createClientIdCache } from "./themes/resolve";
 
 const logger = createLogger("middleware");
 const cachedLookup = createClientIdCache<ReturnType<typeof getServiceConfig>["serviceConfig"]>(
-  (authRequestId, sc) => getAuthRequest({ serviceConfig: sc!, authRequestId }).then((r) => r.authRequest?.clientId),
+  (authRequestId, sc, signal) =>
+    getAuthRequest({ serviceConfig: sc!, authRequestId, signal }).then((r) => r.authRequest?.clientId),
   { scopeOf: (sc) => sc?.instanceHost ?? "" },
 );
 
@@ -71,7 +72,7 @@ export async function proxy(request: NextRequest) {
   const isMatched = proxyPaths.some((prefix) => request.nextUrl.pathname.startsWith(prefix));
 
   if (!isMatched) {
-    const decorate = await applyLoginTheme(request, requestHeaders, (id) => cachedLookup(id, serviceConfig));
+    const decorate = await applyLoginTheme(request, requestHeaders, (id, signal) => cachedLookup(id, serviceConfig, signal));
     const response = NextResponse.next({
       request: { headers: requestHeaders },
       headers: responseHeaders,

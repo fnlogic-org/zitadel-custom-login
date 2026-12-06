@@ -1010,14 +1010,19 @@ export async function startLDAPIdentityProviderFlow({
 export async function getAuthRequest({
   serviceConfig,
   authRequestId,
+  signal,
 }: WithServiceConfig<{
   authRequestId: string;
+  signal?: AbortSignal;
 }>) {
   const oidcService = await createServiceForHost(OIDCService, serviceConfig);
 
-  return oidcService.getAuthRequest({
-    authRequestId,
-  });
+  return oidcService.getAuthRequest(
+    {
+      authRequestId,
+    },
+    signal ? { signal } : undefined,
+  );
 }
 
 export async function getDeviceAuthorizationRequest({

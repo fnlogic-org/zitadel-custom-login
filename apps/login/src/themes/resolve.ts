@@ -13,17 +13,24 @@ export const CLIENT_ID_LOOKUP_TIMEOUT_MS = 1500;
 
 const STOCK: ResolvedTheme = { app: null, theme: DEFAULT_THEME, source: "default" };
 
+export type ClientIdLookup = (authRequestId: string, signal?: AbortSignal) => Promise<string | undefined>;
+
+// The signal is aborted at the timeout so the API call is cancelled, not left running.
 async function lookupWithTimeout(
-  lookupClientId: (authRequestId: string) => Promise<string | undefined>,
+  lookupClientId: ClientIdLookup,
   authRequestId: string,
   timeoutMs: number,
 ): Promise<string | undefined> {
+  const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      lookupClientId(authRequestId),
+      lookupClientId(authRequestId, controller.signal),
       new Promise<undefined>((resolve) => {
-        timer = setTimeout(() => resolve(undefined), timeoutMs);
+        timer = setTimeout(() => {
+          controller.abort();
+          resolve(undefined);
+        }, timeoutMs);
       }),
     ]);
   } finally {
@@ -34,7 +41,7 @@ async function lookupWithTimeout(
 export async function resolveLoginTheme(input: {
   requestId: string | null;
   cookieAppKey: string | null;
-  lookupClientId: (authRequestId: string) => Promise<string | undefined>;
+  lookupClientId: ClientIdLookup;
   timeoutMs?: number;
 }): Promise<ResolvedTheme> {
   const { requestId, cookieAppKey, lookupClientId, timeoutMs = CLIENT_ID_LOOKUP_TIMEOUT_MS } = input;
@@ -56,19 +63,19 @@ export async function resolveLoginTheme(input: {
 }
 
 export function createClientIdCache<C = undefined>(
-  lookup: (id: string, ctx?: C) => Promise<string | undefined>,
+  lookup: (id: string, ctx?: C, signal?: AbortSignal) => Promise<string | undefined>,
   opts: { ttlMs?: number; max?: number; scopeOf?: (ctx?: C) => string } = {},
-): (id: string, ctx?: C) => Promise<string | undefined> {
+): (id: string, ctx?: C, signal?: AbortSignal) => Promise<string | undefined> {
   const { ttlMs = 600_000, max = 1_000, scopeOf } = opts;
   const entries = new Map<string, { value: string; expires: number }>();
 
-  return async (id, ctx) => {
+  return async (id, ctx, signal) => {
     const key = `${scopeOf ? scopeOf(ctx) : ""}\n${id}`;
     const hit = entries.get(key);
     if (hit && hit.expires > Date.now()) return hit.value;
     entries.delete(key);
 
-    const value = await lookup(id, ctx);
+    const value = await lookup(id, ctx, signal);
     if (value !== undefined) {
       entries.set(key, { value, expires: Date.now() + ttlMs });
       while (entries.size > max) {
