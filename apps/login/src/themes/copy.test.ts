@@ -126,7 +126,7 @@ describe("copy overrides", () => {
 
   test("highrank copy replaces the stock wording on its own locale", async () => {
     const highrank = await loadTheme("highrank");
-    const merged = await composeMessages(en as Messages, undefined, highrank, null, "en", undefined, undefined);
+    const merged = await composeMessages(en as Messages, undefined, highrank, null, "en", {}, {});
     expect((merged.register as Messages).description).toBe("Create your HighRank account.");
     expect((merged.common as Messages).title).toBe("Login with HighRank");
   });
@@ -191,7 +191,7 @@ describe("copy overrides", () => {
     const stock = en as Messages;
     const inherited = structuredClone(stock) as Messages;
 
-    const themed = await composeMessages(stock, inherited, highrank, null, "en", undefined, undefined);
+    const themed = await composeMessages(stock, inherited, highrank, null, "en", {}, {});
     expect((themed.register as Messages).description).toBe("Create your HighRank account.");
 
     const admin = await composeMessages(
@@ -206,20 +206,28 @@ describe("copy overrides", () => {
     expect((admin.register as Messages).description).toBe("Create your Zitadel account.");
   });
 
-  test("a failed organisation-own call keeps the inherited organisation text over the instance text", async () => {
+  test.each([
+    ["the instance-own lookup", undefined, {}],
+    ["the organisation-own lookup", { loginname: { title: "Instance title" } }, undefined],
+  ])("a failed %s yields exactly stock plus inherited, with no theme or app copy", async (_name, instance, org) => {
     const highrank = await loadTheme("highrank");
-    const inherited = { loginname: { title: "Inherited org title" } };
+    const app: AppEntry = {
+      key: "demo",
+      clientId: "client-1",
+      theme: "highrank",
+      label: "Demo",
+      copy: { en: { loginname: { title: "App title" } } },
+    };
+    const stock = en as Messages;
+    const inherited = {
+      loginname: { title: "Inherited admin title" },
+      register: { description: "Admin register text" },
+    };
 
-    const merged = await composeMessages(
-      en as Messages,
-      inherited,
-      highrank,
-      null,
-      "en",
-      { loginname: { title: "Instance title" } },
-      undefined,
-    );
-    expect((merged.loginname as Messages).title).toBe("Inherited org title");
+    const merged = await composeMessages(stock, inherited, highrank, app, "en", instance, org);
+    expect(merged).toEqual(mergeMessages(stock, inherited));
+    expect((merged.loginname as Messages).title).toBe("Inherited admin title");
+    expect((merged.register as Messages).description).toBe("Admin register text");
   });
 
   test("the stock path ignores the own-text layers", async () => {
