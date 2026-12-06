@@ -13,18 +13,26 @@ export async function loadCopy(theme: Theme, app: AppEntry | null, locale: strin
 }
 
 /**
- * Merge order: stock catalogue (en, then the locale), theme copy, app copy, the instance's own hosted
- * texts, the organisation's own hosted texts. The hosted texts must be the ones an admin set, fetched
- * with ignore_inheritance, so an admin text wins even when it equals the stock wording.
- * mergeMessages skips keys that would change an object's prototype.
+ * Merge order: stock catalogue (en, then the locale), the inherited hosted texts (upstream's call, with
+ * system defaults), theme copy, app copy, the instance's own hosted texts, the organisation's own hosted
+ * texts. The last two must be the ones an admin set, fetched with ignore_inheritance, so an admin text
+ * wins over theme copy even when it equals the stock wording. Without theme or app copy the result is
+ * exactly upstream's. mergeMessages skips keys that would change an object's prototype.
  */
 export async function composeMessages(
   stock: Messages,
+  inheritedTexts: Record<string, unknown> | null | undefined,
   theme: Theme,
   app: AppEntry | null,
   locale: string,
   instanceTexts: Record<string, unknown> | null | undefined,
   organisationTexts: Record<string, unknown> | null | undefined,
 ): Promise<Messages> {
-  return mergeMessages(stock, await loadCopy(theme, app, locale), instanceTexts, organisationTexts) as Messages;
+  return mergeMessages(
+    stock,
+    inheritedTexts,
+    await loadCopy(theme, app, locale),
+    instanceTexts,
+    organisationTexts,
+  ) as Messages;
 }

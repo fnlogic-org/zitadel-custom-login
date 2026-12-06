@@ -118,7 +118,7 @@ describe("copy overrides", () => {
     const highrank = await loadTheme("highrank");
     const stock = mergeMessages(en, fr) as Messages;
 
-    const merged = await composeMessages(stock, highrank, null, "fr", undefined, undefined);
+    const merged = await composeMessages(stock, undefined, highrank, null, "fr", undefined, undefined);
     expect(merged).toEqual(stock);
     expect((merged.register as Messages).description).toBe("Créez votre compte Zitadel.");
     expect(JSON.stringify(merged)).not.toContain("HighRank");
@@ -126,7 +126,7 @@ describe("copy overrides", () => {
 
   test("highrank copy replaces the stock wording on its own locale", async () => {
     const highrank = await loadTheme("highrank");
-    const merged = await composeMessages(en as Messages, highrank, null, "en", undefined, undefined);
+    const merged = await composeMessages(en as Messages, undefined, highrank, null, "en", undefined, undefined);
     expect((merged.register as Messages).description).toBe("Create your HighRank account.");
     expect((merged.common as Messages).title).toBe("Login with HighRank");
   });
@@ -136,6 +136,7 @@ describe("copy overrides", () => {
     const stock = en as Messages;
     const merged = await composeMessages(
       stock,
+      undefined,
       highrank,
       null,
       "en",
@@ -150,6 +151,7 @@ describe("copy overrides", () => {
     const highrank = await loadTheme("highrank");
     const merged = await composeMessages(
       en as Messages,
+      undefined,
       highrank,
       null,
       "en",
@@ -165,7 +167,7 @@ describe("copy overrides", () => {
     const hosted = JSON.parse(
       '{"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted":"yes"}},"register":{"__proto__":{"description":"x"},"title":"Org register"}}',
     );
-    const merged = await composeMessages(en as Messages, highrank, null, "en", hosted, hosted);
+    const merged = await composeMessages(en as Messages, hosted, highrank, null, "en", hosted, hosted);
 
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
     expect(Object.getPrototypeOf(merged)).toBe(Object.prototype);
@@ -173,6 +175,35 @@ describe("copy overrides", () => {
     // the sibling keys survive instead of the merge replacing the catalogue
     expect((merged.register as Messages).description).toBe("Create your HighRank account.");
     expect((merged.loginname as Messages).title).toBe((en as Messages & { loginname: Messages }).loginname.title);
+  });
+  test("without theme or app copy the stock theme keeps a hosted system default that differs from the bundled catalogue", async () => {
+    const stock = en as Messages;
+    // what Zitadel returns with inheritance: the server's own wording for a system text
+    const inherited = { error: { sessionExpired: "Server wording for an expired session" } };
+
+    const merged = await composeMessages(stock, inherited, zitadelTheme, null, "en", undefined, undefined);
+    expect(merged).toEqual(mergeMessages(stock, inherited));
+    expect((merged.error as Messages).sessionExpired).toBe("Server wording for an expired session");
+  });
+
+  test("on a themed request theme copy beats the inherited hosted default, and an admin text equal to stock beats theme copy", async () => {
+    const highrank = await loadTheme("highrank");
+    const stock = en as Messages;
+    const inherited = structuredClone(stock) as Messages;
+
+    const themed = await composeMessages(stock, inherited, highrank, null, "en", undefined, undefined);
+    expect((themed.register as Messages).description).toBe("Create your HighRank account.");
+
+    const admin = await composeMessages(
+      stock,
+      inherited,
+      highrank,
+      null,
+      "en",
+      { register: { description: "Create your Zitadel account." } },
+      undefined,
+    );
+    expect((admin.register as Messages).description).toBe("Create your Zitadel account.");
   });
   test("organisation texts win over theme and app copy for the same key", async () => {
     const theme: Theme = {

@@ -55,8 +55,21 @@ export default getRequestConfig(async () => {
 
   const i18nOrganization = _headers.get("x-zitadel-i18n-organization") || ""; // You may need to set this header in middleware
 
-  // Only the texts an admin set at that level (ignore_inheritance), so the stock defaults that
-  // Zitadel merges into a full catalogue cannot beat the theme copy.
+  // Upstream's call: the full hosted catalogue with inheritance, including Zitadel's system defaults.
+  // It goes under theme copy, as before.
+  let inheritedTexts: JsonObject | undefined;
+  try {
+    inheritedTexts = await getHostedLoginTranslation({
+      serviceConfig,
+      locale,
+      organization: i18nOrganization,
+    });
+  } catch (error) {
+    console.warn("Error fetching custom translations:", error);
+  }
+
+  // Only the texts an admin set at that level (ignore_inheritance). They go above the theme copy, so
+  // an admin text wins even when it equals the stock wording. A failure here keeps the inherited texts.
   const fetchOwnTexts = async (organization?: string): Promise<JsonObject | undefined> => {
     try {
       return await getHostedLoginTranslation({ serviceConfig, locale, organization, ignoreInheritance: true });
@@ -88,6 +101,7 @@ export default getRequestConfig(async () => {
     locale,
     messages: (await composeMessages(
       stockMessages as Messages,
+      inheritedTexts,
       theme,
       app,
       locale,
