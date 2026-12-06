@@ -152,10 +152,11 @@ The build context excludes every `.env` file, `apps/login/.env` included, so loc
 
 ## Deploy
 
-- **Stack:** `zitadel-custom-login`, its own Dokploy compose stack in the same project and environment as the Zitadel stack it serves, built on the server from `apps/login/docker-compose.themed.yml`.
+- **Stack:** `zitadel-custom-login`, its own Dokploy compose stack in the same project and environment as the Zitadel stack it serves, built on the server. Source: the GitHub provider (Dokploy's `fnlogic-org` GitHub app), repo `fnlogic-org/zitadel-custom-login`, branch `themed-login`, compose path `./apps/login/docker-compose.themed.yml`.
+- **Capacity:** before the first deploy on a server, check free memory and disk. If free memory is under 4 GB or free disk is under 15 GB, stop and decide with the owner (another build host or a bigger server) instead of deploying.
 - **Environment:** `ZITADEL_SESSION_COOKIE_SECRET` (same value as the Zitadel stack; rotate both together), `ZITADEL_EXTERNALDOMAIN` (for example `dev-auth.fnroot.com`), and `ZITADEL_BOOTSTRAP_VOLUME` (the Zitadel stack's bootstrap volume name). All three are required (`:?`).
 - **Domain:** `dev-auth.fnroot.com`, path `/ui/v2/themed` → `zitadel-custom-login:3000`, HTTPS Let's Encrypt, `stripPath` off.
-- **Auto-deploy:** development tracks `themed-login` with auto-deploy on push. Production deploys by hand (never auto-deploys). Before the first deploy on a server, check free memory (≥ 4 GB) and free disk (≥ 15 GB).
+- **Auto-deploy:** development tracks `themed-login` with auto-deploy on push. Production deploys by hand (never auto-deploys).
 - **Health:** a deploy counts as good only when the container reaches `healthy` and `/ui/v2/themed/ready` and `theme.css` answer 200 through the domain.
 - **Rollback:** turn auto-deploy off, then stop the stack. Per-app rollback sets the OIDC app's `loginVersion.loginV2.baseUri` back to `/ui/v2/login`.
 
