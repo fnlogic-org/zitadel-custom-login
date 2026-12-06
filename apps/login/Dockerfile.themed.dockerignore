@@ -12,9 +12,8 @@
 .git
 .superpowers
 
-# Environment files (keep tracked apps/login/.env required by build script's rm)
+# Environment files, apps/login/.env included: Dockerfile.themed writes its defaults
 **/.env
-!apps/login/.env
 **/.env.*
 
 # Coverage and test outputs

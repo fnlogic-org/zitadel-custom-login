@@ -22,7 +22,8 @@ Everything else under `apps/login` that is not listed here is new, or untouched 
 | `apps/login/src/app/(login)/layout.tsx` | Renders the request's theme `Frame`, loads its stylesheet and writes the app's tokens. Replaces the stock page shell. |
 | `apps/login/src/components/dynamic-theme.tsx` | Now a server component. Hands the page's children to the theme's screen instead of choosing the layout itself. |
 | `apps/login/src/proxy.ts` | Looks up the app by client id and sets the theme headers and cookie for the request. |
-| `apps/login/src/i18n/request.ts` | Merges theme and app copy between the locale messages and the organisation's custom texts. |
+| `apps/login/src/i18n/request.ts` | Merges theme and app copy between the inherited hosted texts and the instance's and organisation's own texts. |
+| `apps/login/src/lib/server/zitadel.ts` | `getAuthRequest` and `getHostedLoginTranslation` take extra optional arguments: an abort signal for the proxy's client id lookup, and `ignoreInheritance` for the own-text fetches. |
 | `apps/login/eslint.config.mjs` | Adds the lint zones: themes cannot import sign-in logic or other themes. |
 | `apps/login/package.json` | Adds the `test-themes` script. |
 
@@ -45,7 +46,7 @@ pnpm vitest --run
 pnpm eslint .
 ```
 
-Theme tests alone: `pnpm test-themes`.
+Theme tests alone: `pnpm test-themes`. The image build runs the same gates (see [Image](#image)).
 
 `corepack enable` fails here with EPERM. Skip it; `pnpm` is already on the PATH.
 
@@ -66,14 +67,14 @@ Edit `apps/login/src/themes/apps.ts` and add an entry to `appEntries`:
 - `theme`: a name from `registry.ts`.
 - `label`: required. Shown by the theme's `Frame`.
 - `siteUrl` (optional): shown by the theme's `Frame`.
-- `tokens` (optional): light and dark colours, plus CSS `vars` for the theme's stylesheet. See `HIGHRANK_TOKENS`.
+- `tokens` (optional): light and dark colours, logo URLs, plus CSS `vars` for the theme's stylesheet. See `HIGHRANK_TOKENS`. Each field is checked by its type, and a value that fails is ignored (the organisation's branding stays): colours must be hex, `rgb()`/`hsl()` or a plain colour name; `vars` values may use only `#`, letters, digits, whitespace and `. , ( ) % _ / -`. Allowed logo sources: an `https://` URL, or a path served by this app (relative or absolute, no scheme, no `//host`, no backslash, no `..`). `http:`, `data:` and `javascript:` are rejected.
 - `copy` (optional): message overrides per locale. Every key must exist in `locales/en.json`. App copy wins over theme copy.
 
 `apps.test.ts` checks that keys and client ids are unique. `copy.test.ts` checks the copy keys.
 
 Copy applies only to the locale it is written for. A locale without a copy file shows the stock texts for that locale (a French page stays French); copy is never used as an English fallback in another locale. To theme another locale, add `<locale>.json` and register it under `copy`.
 
-Merge order: stock `en`, stock locale, theme copy, app copy, the instance's own texts, the organisation's own texts. "Own" texts are what an admin saved in Zitadel: `request.ts` asks `GetHostedLoginTranslation` with `ignore_inheritance: true` once for the instance and, when `x-zitadel-i18n-organization` is set, once for the organisation. Zitadel then returns only the saved texts, not the default catalogue, so an admin text wins over theme and app copy even when it equals the stock wording. Keys named `__proto__`, `constructor` or `prototype` are skipped when merging.
+Merge order: stock `en`, stock locale, inherited hosted texts, theme copy, app copy, the instance's own texts, the organisation's own texts. The own layers apply only as a pair, and only when there is theme or app copy. If either own-text fetch fails, no theme or app copy is applied at all: the result is stock `en`, stock locale, inherited hosted texts, exactly as upstream, so an administrator's text in the inherited catalogue cannot be hidden by theme copy. "Own" texts are what an admin saved in Zitadel: `request.ts` asks `GetHostedLoginTranslation` with `ignore_inheritance: true` once for the instance and, when `x-zitadel-i18n-organization` is set, once for the organisation. Zitadel then returns only the saved texts, not the default catalogue, so an admin text wins over theme and app copy even when it equals the stock wording. Keys named `__proto__`, `constructor` or `prototype` are skipped when merging.
 
 ## Add a theme
 
@@ -107,7 +108,7 @@ What fails, and what it means:
 
 | Upstream change | Failing test | Fix |
 | --- | --- | --- |
-| A page is added, removed or moved under `src/app/(login)` | `src/themes/screens.test.ts` | Update the route table in `screens.ts`. For a new screen, also add it to `SCREEN_NAMES` in `contract.ts` and to every theme. |
+| A page is added, removed or moved under `src/app/(login)`, the root `page.tsx` included | `src/themes/screens.test.ts` | Update the route table in `screens.ts`. For a new screen, also add it to `SCREEN_NAMES` in `contract.ts` and to every theme. The root page is a named exception in the test: it only redirects, and the test fails if it starts to render. |
 | A theme is missing a screen or slot | `src/themes/contract.test.tsx` | Add the screen component, or render each slot once. |
 | A locale key used by a theme or app copy override is renamed or removed | `src/themes/copy.test.ts` | Update the key in that copy. Keys that no override uses are not checked. |
 | A component starts importing `@/lib/actions` | `src/themes/lint-zones.test.ts` | Add it to `actionComponents` in `eslint.config.mjs`. |
@@ -123,7 +124,7 @@ Pushing needs the owner's go-ahead.
 
 ## Image
 
-`apps/login/Dockerfile.themed` builds the image. `.github/workflows/themed-login.yml` runs on tags `v*-themed.*` and pushes `ghcr.io/fnlogic-org/zitadel-custom-login:<tag>`. The build runs `test-themes` before it compiles. The workflow then starts the built image and runs `apps/login/checks/themed-smoke.mjs` in it: `/healthy` must answer (it needs no Zitadel; `/ready` would fail in CI without a signing secret and an API), and `/themes/highrank/theme.css` (`text/css`) and one highrank font must return 200. It pushes only if that passes. The Dockerfile copies `public/` to `apps/login/public` because the server runs from there; the upstream build script only copies it to `/app/public`, which would leave the theme assets as 404s.
+`apps/login/Dockerfile.themed` builds the image. `.github/workflows/themed-login.yml` runs on tags `v*-themed.*` and pushes `ghcr.io/fnlogic-org/zitadel-custom-login:<tag>`. The Docker build stage runs, in order: `pnpm install --frozen-lockfile`, proto generation and the `@zitadel/client` build, lint (`eslint .`), the full login unit suite (`vitest --run`) and `test-themes`, then the Next build, then `checks/app-mapping.mjs`. Any failure stops the build, so a tag cannot publish without them, and a local `docker build` is gated the same way. The mapping check fails if a `clientId` from `src/themes/apps.ts` is missing from the compiled output, which is what a stale build cache leaves behind. The workflow then starts the built image and runs `apps/login/checks/themed-smoke.mjs` in it: `/healthy` must answer (it needs no Zitadel; `/ready` would fail in CI without a signing secret and an API), and `/themes/highrank/theme.css` (`text/css`) and one highrank font must return 200. It pushes only if that passes. The Dockerfile copies `public/` to `apps/login/public` because the server runs from there; the upstream build script only copies it to `/app/public`, which would leave the theme assets as 404s.
 
 The server exits at start-up without API credentials, so the container needs dummy ones: `ZITADEL_API_URL=http://127.0.0.1:1`, `ZITADEL_SERVICE_USER_TOKEN=dummy` and a 32-character `ZITADEL_SESSION_COOKIE_SECRET` (the workflow sets all three). With these the container stays up and the three checks pass without a Zitadel.
 
@@ -141,11 +142,20 @@ Local build, from the repo root:
 docker build -f apps\login\Dockerfile.themed -t login-themed:local .
 ```
 
-A local `docker build` ships `apps/login/.env` as it is on disk. Upstream tracks that file and its build needs it. Never put secrets in it. Release images are built by CI from a tag.
+The build context excludes every `.env` file, `apps/login/.env` included, so local environment files and secrets never reach the image or its cache. Upstream tracks `apps/login/.env` and its build script removes it from the standalone output, so `Dockerfile.themed` writes the tracked defaults itself (`NEXT_PUBLIC_BASE_PATH`, `EMAIL_VERIFICATION`, `ZITADEL_API_URL`, `ZITADEL_SERVICE_USER_TOKEN_FILE`). If upstream changes that file on upgrade, update the `printf` in the Dockerfile to match. Release images are built by CI from a tag.
 
 ## Known differences from stock
 
 - **Loading skeleton.** While the page loads, the skeleton uses the stock 440px column. The language and colour switch row sits in the `Frame` row (`px-4`, full width from `md`). Stock puts it under the 440px column. This shows only during loading.
+
+## Release checklist (Task 12, G4)
+
+Run these on dev against the exact tagged image. Local runs used a public-assets workaround and no real Zitadel flows for some of them.
+
+- The full stock-versus-themed matrix: every screen with an app that has an entry and one without.
+- A real expired auth request (not a simulated one): the themed error screen and the way back.
+- Google sign-in, if dev has it configured.
+- Look and isolation: the highrank look on its app, the stock look elsewhere, and no leak of one app's theme into another's flow or into a cookie-only request.
 
 ## Release record
 

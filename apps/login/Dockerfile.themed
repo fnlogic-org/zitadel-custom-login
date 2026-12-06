@@ -11,11 +11,27 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     CI=true
 
 COPY . .
+# The context excludes apps/login/.env so a local file cannot reach the image or its cache. Upstream
+# tracks this file and its build script removes it from the standalone output, so write its defaults here.
+RUN printf '%s\n' \
+      'NEXT_PUBLIC_BASE_PATH=/ui/v2/login' \
+      'EMAIL_VERIFICATION=false' \
+      'ZITADEL_API_URL=http://localhost:8080' \
+      'ZITADEL_SERVICE_USER_TOKEN_FILE=../../login-client.pat' \
+      > apps/login/.env
 RUN pnpm install --frozen-lockfile
+# Gates: nothing is built, and so nothing is published, unless lint, the login unit suite and the theme
+# tests pass. The unit suite needs the generated proto code and the built client.
+RUN pnpm nx run-many --target generate --projects @zitadel/proto @zitadel/client && \
+    pnpm nx run @zitadel/client:build
+RUN pnpm --filter @zitadel/login lint-check-next
+RUN pnpm --filter @zitadel/login test-unit
 RUN pnpm --filter @zitadel/login test-themes
 ENV NEXT_PUBLIC_BASE_PATH=/ui/v2/themed \
     NX_SKIP_NX_CACHE=true
 RUN pnpm nx run @zitadel/login:build --skip-nx-cache
+# Every client id in src/themes/apps.ts must be in the compiled output, or a stale cache built the image.
+RUN node apps/login/checks/app-mapping.mjs
 
 FROM node:24-alpine
 ARG REVISION
