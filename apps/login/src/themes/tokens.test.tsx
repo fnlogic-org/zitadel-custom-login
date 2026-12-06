@@ -1,5 +1,5 @@
-import type { BrandingSettings } from "@zitadel/proto/zitadel/settings/v2/branding_settings_pb";
 import { cleanup, render } from "@testing-library/react";
+import type { BrandingSettings } from "@zitadel/proto/zitadel/settings/v2/branding_settings_pb";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { applyTokensToBranding, SAFE_TOKEN_VALUE, ThemeTokens, type Tokens } from "./tokens";
 
@@ -78,6 +78,34 @@ describe("applyTokensToBranding", () => {
 
     expect(result?.lightTheme?.logoUrl).toBe("/ui/v2/login/themes/acme/logo.svg");
     expect(result?.darkTheme?.logoUrl).toBe("https://cdn.example/dark-logo.svg");
+  });
+
+  test("rejects a colour that could break out of a value and keeps the organisation's", () => {
+    const result = applyTokensToBranding(orgBranding, {
+      light: {
+        primaryColor: "red;}body{display:none",
+        backgroundColor: "url(https://evil.example/x)",
+        fontColor: "#111111",
+      },
+    });
+
+    expect(result?.lightTheme?.primaryColor).toBe("#5469d4");
+    expect(result?.lightTheme?.backgroundColor).toBe("#fafafa");
+    expect(result?.lightTheme?.fontColor).toBe("#111111");
+  });
+
+  test.each([
+    "javascript:alert(1)",
+    "data:image/svg+xml;base64,AAAA",
+    "http://cdn.example/logo.svg",
+    "//evil.example/logo.svg",
+    "/a/../../b.svg",
+    "/a\\b.svg",
+  ])("rejects the logo URL %s and keeps the organisation's", (logoUrl) => {
+    const result = applyTokensToBranding(orgBranding, { logoUrl, darkLogoUrl: logoUrl });
+
+    expect(result?.lightTheme?.logoUrl).toBe("https://org.example/light.png");
+    expect(result?.darkTheme?.logoUrl).toBe("https://org.example/dark.png");
   });
 
   test("builds branding when org branding is undefined and tokens are provided", () => {

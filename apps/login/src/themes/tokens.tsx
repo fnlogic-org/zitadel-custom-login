@@ -18,9 +18,19 @@ export interface Tokens {
 const TOKEN_NAME_RE = /^[a-z0-9-]+$/;
 export const SAFE_TOKEN_VALUE = /^[#a-zA-Z0-9\s.,()%_/-]+$/;
 
-function resolveLogoUrl(url: string): string {
+// Hex, rgb()/hsl() or a plain colour name; nothing that could carry url(), a quote or a delimiter.
+export const SAFE_COLOR = /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,30}|(?:rgb|hsl)a?\([0-9\s.,%/]{1,40}\))$/;
+
+// A path served by this app: relative or absolute, no scheme, no "//host", no backslash.
+const SAFE_LOGO_PATH = /^\/?(?![/\\])[A-Za-z0-9_\-.~%/]+$/;
+
+// Returns undefined for a logo that is neither an https:// URL nor a safe app path.
+function resolveLogoUrl(url: string): string | undefined {
   if (url.startsWith("https://")) {
-    return url;
+    return /^https:\/\/[^\s\\"'<>()]+$/.test(url) ? url : undefined;
+  }
+  if (!SAFE_LOGO_PATH.test(url) || url.split("/").includes("..")) {
+    return undefined;
   }
   const basePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/$/, "");
   const path = url.startsWith("/") ? url : `/${url}`;
@@ -33,14 +43,13 @@ function mergeTheme(base: Theme | undefined, colors?: ColorTokens, logoUrl?: str
   }
   const next: Record<string, unknown> = base ? { ...base } : {};
   if (colors) {
-    if (colors.primaryColor !== undefined) next.primaryColor = colors.primaryColor;
-    if (colors.backgroundColor !== undefined) next.backgroundColor = colors.backgroundColor;
-    if (colors.warnColor !== undefined) next.warnColor = colors.warnColor;
-    if (colors.fontColor !== undefined) next.fontColor = colors.fontColor;
+    for (const field of ["primaryColor", "backgroundColor", "warnColor", "fontColor"] as const) {
+      const value = colors[field];
+      if (value !== undefined && SAFE_COLOR.test(value)) next[field] = value;
+    }
   }
-  if (logoUrl !== undefined) {
-    next.logoUrl = resolveLogoUrl(logoUrl);
-  }
+  const logo = logoUrl === undefined ? undefined : resolveLogoUrl(logoUrl);
+  if (logo !== undefined) next.logoUrl = logo;
   return next as Theme;
 }
 
