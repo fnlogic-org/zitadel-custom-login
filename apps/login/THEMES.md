@@ -26,7 +26,7 @@ Everything else under `apps/login` that is not listed here is new, or untouched 
 | `apps/login/src/components/user-avatar.tsx` | The account-switch link gets the localized `common.useDifferentAccount` accessible label. |
 | `apps/login/locales/en.json` | Adds `common.useDifferentAccount`; other locales fall back to the English text through the merge order. |
 | `apps/login/src/components/username-form.tsx` | Optional `children` (rendered after the form) and `placeRegistrationAfterIdp`, which renders the existing registration action after them; default placement inside the form is unchanged. |
-| `apps/login/src/components/sign-in-with-idp.tsx` | Optional `labelsFromCopy`: provider buttons with a `signInWith<X>` copy key ignore the ZITADEL IdP name and use the copy instead; generic providers keep their name, and the default is unchanged. |
+| `apps/login/src/components/sign-in-with-idp.tsx` | Optional `labelsFromCopy`: the Google provider button ignores the ZITADEL IdP name and uses the `signInWithGoogle` copy instead; every other provider keeps its configured ZITADEL name, and the default is unchanged. |
 | `apps/login/src/app/(login)/register/page.tsx` | Passes the theme's `idpLabelsFromCopy` flag to `SignInWithIdp`. |
 | `apps/login/src/app/(login)/idp/page.tsx` | Passes the theme's `idpLabelsFromCopy` flag to `SignInWithIdp`. |
 | `apps/login/src/app/(login)/authenticator/set/page.tsx` | Passes the theme's `idpLabelsFromCopy` flag to `SignInWithIdp` (the account-linking entry). |
@@ -39,7 +39,7 @@ Everything else under `apps/login` that is not listed here is new, or untouched 
 | `apps/login/eslint.config.mjs` | Adds the lint zones: themes cannot import sign-in logic or other themes. |
 | `apps/login/package.json` | Adds the `test-themes` script. |
 
-New files outside `src/themes`: `apps/login/Dockerfile.themed`, `apps/login/Dockerfile.themed.dockerignore`, `apps/login/docker-compose.themed.yml`, `apps/login/docker-compose.themed.local.yml`, `.github/workflows/themed-login.yml`, `apps/login/public/themes/`.
+New files outside `src/themes`: `apps/login/Dockerfile.themed`, `apps/login/Dockerfile.themed.dockerignore`, `apps/login/docker-compose.themed.yml`, `apps/login/docker-compose.themed.local.yml`, `.github/workflows/themed-login.yml`, `apps/login/public/themes/`, `apps/login/src/components/sign-in-with-idp.test.tsx`.
 
 ## Commands
 

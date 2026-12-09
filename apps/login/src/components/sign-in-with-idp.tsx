@@ -26,7 +26,7 @@ export interface SignInWithIDPProps {
   /** Forwarded to the IdP as login_hint so the user does not have to type the identifier again. */
   loginHint?: string;
   showLabel?: boolean;
-  /** Label the provider buttons from the `idp.signInWith<X>` copy keys instead of the IdP names from ZITADEL. */
+  /** Label only the Google provider button from the `idp.signInWithGoogle` copy key instead of the IdP name from ZITADEL; every other provider keeps its configured name. */
   labelsFromCopy?: boolean;
 }
 
@@ -62,15 +62,8 @@ export function SignInWithIdp({
     };
 
     const Component = components[type];
-    // Generic buttons have no copy key; they keep showing the configured IdP name.
-    const genericTypes: IdentityProviderType[] = [
-      IdentityProviderType.OAUTH,
-      IdentityProviderType.OIDC,
-      IdentityProviderType.SAML,
-      IdentityProviderType.LDAP,
-      IdentityProviderType.JWT,
-    ];
-    const useCopyLabel = labelsFromCopy === true && !genericTypes.includes(type);
+    // Only the Google button takes its label from copy; every other provider keeps its configured name.
+    const useCopyLabel = labelsFromCopy === true && type === IdentityProviderType.GOOGLE;
     return Component ? (
       <form action={action} className="flex" key={`idp-${index}`}>
         <input type="hidden" name="id" value={id} />

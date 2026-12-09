@@ -80,6 +80,23 @@ describe("highrank theme.css", () => {
     expect(heading).toContain("margin: 0 0 28px");
   });
 
+  test("gives back+continue rows a clear gap, equal height and a growing second button, scoped to the back+submit row shape", () => {
+    const row = css.match(/\.hr-form div\.flex\.flex-row\.w-full:has\(> button ~ button\)\s*\{[^}]+\}/)?.[0] ?? "";
+    expect(css).toContain('[data-login-theme="highrank"] .hr-form div.flex.flex-row.w-full:has(> button ~ button)');
+    expect(row).toContain("gap: 12px");
+    expect(row).toContain("align-items: stretch");
+
+    const buttons =
+      css.match(/\.hr-form div\.flex\.flex-row\.w-full:has\(> button ~ button\) > button\s*\{[^}]+\}/)?.[0] ?? "";
+    expect(buttons).toContain("width: auto");
+    expect(buttons).toContain("height: 48px");
+
+    const secondButton = css.match(/> button ~ button\s*\{[^}]+\}/)?.[0] ?? "";
+    expect(secondButton).toContain("flex: 1 1 0");
+
+    expect(css).toContain("gap: 10px");
+  });
+
   test("hides an intro paragraph only when its sole child is the empty loginname/password description span", () => {
     expect(css).toContain('span[data-i18n-key="loginname.description"]:empty:only-child');
     expect(css).toContain('span[data-i18n-key="password.verify.description"]:empty:only-child');

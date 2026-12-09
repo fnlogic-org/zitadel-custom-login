@@ -11,11 +11,20 @@ vi.mock("@/lib/actions/idp", () => ({
 afterEach(cleanup);
 
 const google = { id: "google-1", name: "Google", type: IdentityProviderType.GOOGLE } as unknown as IdentityProvider;
+const github = { id: "github-1", name: "My GitHub", type: IdentityProviderType.GITHUB } as unknown as IdentityProvider;
 const generic = { id: "saml-1", name: "Custom SAML", type: IdentityProviderType.SAML } as unknown as IdentityProvider;
 
-function renderIdp(providers: IdentityProvider[], labelsFromCopy?: boolean, signInWithGoogle = "Sign in with Google") {
+function renderIdp(
+  providers: IdentityProvider[],
+  labelsFromCopy?: boolean,
+  signInWithGoogle = "Sign in with Google",
+  signInWithGithub = "Sign in with GitHub",
+) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ idp: { signInWithGoogle, orSignInWith: "or sign in with" } }}>
+    <NextIntlClientProvider
+      locale="en"
+      messages={{ idp: { signInWithGoogle, signInWithGithub, orSignInWith: "or sign in with" } }}
+    >
       <SignInWithIdp identityProviders={providers} labelsFromCopy={labelsFromCopy} />
     </NextIntlClientProvider>,
   );
@@ -34,6 +43,13 @@ describe("SignInWithIdp labels", () => {
 
     expect(screen.getByText("Continue with Google")).toBeInTheDocument();
     expect(screen.queryByText("Google")).toBeNull();
+  });
+
+  test("with labelsFromCopy: a named non-Google branded provider keeps its configured name", () => {
+    renderIdp([github], true, "Sign in with Google", "Continue with GitHub");
+
+    expect(screen.getByText("My GitHub")).toBeInTheDocument();
+    expect(screen.queryByText("Continue with GitHub")).toBeNull();
   });
 
   test("with labelsFromCopy: generic providers without a copy key keep their configured name", () => {
