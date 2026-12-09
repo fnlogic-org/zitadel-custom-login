@@ -53,6 +53,7 @@ export default async function Page(props: { searchParams: Promise<Record<string 
 
   const { theme } = await getRequestTheme();
   const placeRegistrationAfterIdp = theme.placeRegistrationAfterIdp === true;
+  const idpLabelsFromCopy = theme.idpLabelsFromCopy === true;
 
   const idpBlock = loginSettings?.allowExternalIdp && !!identityProviders?.length && (
     <div className="w-full pt-6 pb-4">
@@ -62,6 +63,7 @@ export default async function Page(props: { searchParams: Promise<Record<string 
         organization={organization}
         postErrorRedirectUrl="/loginname"
         loginHint={idpLoginHint}
+        labelsFromCopy={idpLabelsFromCopy}
         showLabel={loginSettings?.allowLocalAuthentication}
       ></SignInWithIdp>
     </div>

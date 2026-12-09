@@ -17,6 +17,7 @@ import {
   getUserByID,
   listAuthenticationMethodTypes,
 } from "@/lib/server/zitadel";
+import { getRequestTheme } from "@/themes/request";
 import { Session } from "@zitadel/proto/zitadel/session/v2/session_pb";
 // import { getLocale } from "next-intl/server";
 import { Metadata } from "next";
@@ -36,6 +37,8 @@ export default async function Page(props: { searchParams: Promise<Record<string 
 
   const _headers = await headers();
   const { serviceConfig } = getServiceConfig(_headers);
+
+  const { theme } = await getRequestTheme();
 
   const sessionWithData = sessionId
     ? await loadSessionById(sessionId, organization)
@@ -183,6 +186,7 @@ export default async function Page(props: { searchParams: Promise<Record<string 
 
             <SignInWithIdp
               showLabel={false}
+              labelsFromCopy={theme.idpLabelsFromCopy === true}
               identityProviders={identityProviders}
               requestId={requestId}
               organization={sessionWithData.factors?.user?.organizationId}

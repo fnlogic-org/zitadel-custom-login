@@ -20,8 +20,10 @@ test("highrank forces light colours and places registration after the IdP block;
 
   expect(highrank.colorScheme).toBe("light");
   expect(highrank.placeRegistrationAfterIdp).toBe(true);
+  expect(highrank.idpLabelsFromCopy).toBe(true);
   expect(zitadel.colorScheme).toBeUndefined();
   expect(zitadel.placeRegistrationAfterIdp).toBeUndefined();
+  expect(zitadel.idpLabelsFromCopy).toBeUndefined();
 });
 
 describe.each(Object.keys(themes) as ThemeName[])("theme %s", (name) => {

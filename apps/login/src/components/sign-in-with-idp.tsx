@@ -26,6 +26,8 @@ export interface SignInWithIDPProps {
   /** Forwarded to the IdP as login_hint so the user does not have to type the identifier again. */
   loginHint?: string;
   showLabel?: boolean;
+  /** Label the provider buttons from the `idp.signInWith<X>` copy keys instead of the IdP names from ZITADEL. */
+  labelsFromCopy?: boolean;
 }
 
 export function SignInWithIdp({
@@ -36,6 +38,7 @@ export function SignInWithIdp({
   postErrorRedirectUrl,
   loginHint,
   showLabel = true,
+  labelsFromCopy,
 }: Readonly<SignInWithIDPProps>) {
   const [state, action, _isPending] = useActionState(redirectToIdp, {});
 
@@ -59,6 +62,15 @@ export function SignInWithIdp({
     };
 
     const Component = components[type];
+    // Generic buttons have no copy key; they keep showing the configured IdP name.
+    const genericTypes: IdentityProviderType[] = [
+      IdentityProviderType.OAUTH,
+      IdentityProviderType.OIDC,
+      IdentityProviderType.SAML,
+      IdentityProviderType.LDAP,
+      IdentityProviderType.JWT,
+    ];
+    const useCopyLabel = labelsFromCopy === true && !genericTypes.includes(type);
     return Component ? (
       <form action={action} className="flex" key={`idp-${index}`}>
         <input type="hidden" name="id" value={id} />
@@ -68,7 +80,7 @@ export function SignInWithIdp({
         {sessionId && <input type="hidden" name="sessionId" value={sessionId} />}
         {postErrorRedirectUrl && <input type="hidden" name="postErrorRedirectUrl" value={postErrorRedirectUrl} />}
         {loginHint && <input type="hidden" name="loginHint" value={loginHint} />}
-        <Component key={id} name={name} />
+        <Component key={id} name={useCopyLabel ? undefined : name} />
       </form>
     ) : null;
   };

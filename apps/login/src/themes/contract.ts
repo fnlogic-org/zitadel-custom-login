@@ -67,4 +67,6 @@ export interface Theme {
   colorScheme?: "light" | "dark";
   /** Render the loginname screen's registration action after the IdP block (DOM order) instead of inside the form. */
   placeRegistrationAfterIdp?: boolean;
+  /** Label IdP buttons from the `idp.signInWith<X>` copy keys instead of the IdP names configured in ZITADEL. */
+  idpLabelsFromCopy?: boolean;
 }

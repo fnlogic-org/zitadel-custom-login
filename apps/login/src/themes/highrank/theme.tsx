@@ -8,6 +8,7 @@ export const theme: Theme = {
   stylesheet: "themes/highrank/theme.css",
   colorScheme: "light",
   placeRegistrationAfterIdp: true,
+  idpLabelsFromCopy: true,
   copy: {
     en: () => import("./messages/en.json"),
   },

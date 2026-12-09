@@ -3,6 +3,7 @@ import { SignInWithIdp } from "@/components/sign-in-with-idp";
 import { Translated } from "@/components/translated";
 import { getServiceConfig } from "@/lib/server/service-url";
 import { getActiveIdentityProviders, getBrandingSettings } from "@/lib/server/zitadel";
+import { getRequestTheme } from "@/themes/request";
 import { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
@@ -27,6 +28,8 @@ export default async function Page(props: { searchParams: Promise<Record<string 
 
   const branding = await getBrandingSettings({ serviceConfig, organization });
 
+  const { theme } = await getRequestTheme();
+
   return (
     <DynamicTheme branding={branding}>
       <div className="flex flex-col space-y-4">
@@ -45,6 +48,7 @@ export default async function Page(props: { searchParams: Promise<Record<string 
             requestId={requestId}
             organization={organization}
             postErrorRedirectUrl="/idp"
+            labelsFromCopy={theme.idpLabelsFromCopy === true}
             showLabel={false}
           ></SignInWithIdp>
         )}
