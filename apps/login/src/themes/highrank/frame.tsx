@@ -1,37 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRef, type KeyboardEvent } from "react";
 import type { FrameProps } from "../contract";
 
 export function HighRankFrame({ children, app }: FrameProps) {
-  const [open, setOpen] = useState(false);
-  const [isNarrow, setIsNarrow] = useState(false);
+  const menuRef = useRef<HTMLDetailsElement>(null);
+  const toggleRef = useRef<HTMLElement>(null);
 
   const base = app?.siteUrl?.replace(/\/+$/, "");
   const label = app?.label ?? "HighRank";
 
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia("(max-width: 980px)");
-    const update = () => setIsNarrow(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
+  const closeMenu = () => {
+    if (menuRef.current) menuRef.current.open = false;
+  };
 
-  useEffect(() => {
-    document.body.classList.toggle("hr-menu-open", open);
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", close);
-    return () => {
-      document.body.classList.remove("hr-menu-open");
-      window.removeEventListener("keydown", close);
-    };
-  }, [open]);
-
-  const closeMenu = () => setOpen(false);
+  const onMenuKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !menuRef.current?.open) return;
+    menuRef.current.open = false;
+    toggleRef.current?.focus();
+  };
 
   const brand = (
     <>
@@ -57,25 +44,12 @@ export function HighRankFrame({ children, app }: FrameProps) {
             <span className="hr-brand">{brand}</span>
           )}
           {base && (
-            <>
-              <button
-                className={open ? "hr-menu-toggle is-open" : "hr-menu-toggle"}
-                type="button"
-                aria-label={open ? "Close navigation" : "Open navigation"}
-                aria-expanded={open}
-                aria-controls="hr-navigation"
-                onClick={() => setOpen((value) => !value)}
-              >
-                <span />
-                <span />
-              </button>
-              <nav
-                id="hr-navigation"
-                className={open ? "hr-nav is-open" : "hr-nav"}
-                aria-label="Main navigation"
-                aria-hidden={isNarrow && !open ? true : undefined}
-                inert={isNarrow && !open ? true : undefined}
-              >
+            <details className="hr-menu" ref={menuRef} onKeyDown={onMenuKeyDown}>
+              <summary className="hr-menu-toggle" ref={toggleRef} aria-label="Menu">
+                <span aria-hidden="true" />
+                <span aria-hidden="true" />
+              </summary>
+              <nav className="hr-nav" aria-label="Main navigation">
                 <a href={`${base}/pricing`} onClick={closeMenu}>
                   Pricing
                 </a>
@@ -92,11 +66,11 @@ export function HighRankFrame({ children, app }: FrameProps) {
                   Sign in
                 </a>
               </nav>
-            </>
+            </details>
           )}
         </div>
       </header>
-      <main id="main-content" className="hr-main">
+      <main id="main-content" className="hr-main" tabIndex={-1}>
         <div className="hr-content">{children}</div>
       </main>
       <footer className="hr-footer">

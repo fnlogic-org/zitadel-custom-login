@@ -14,6 +14,16 @@ vi.mock("@/lib/theme-hooks", async (importOriginal) => ({
 
 afterEach(cleanup);
 
+test("highrank forces light colours and places registration after the IdP block; zitadel keeps the defaults", async () => {
+  const highrank = await loadTheme("highrank");
+  const zitadel = await loadTheme("zitadel");
+
+  expect(highrank.colorScheme).toBe("light");
+  expect(highrank.placeRegistrationAfterIdp).toBe(true);
+  expect(zitadel.colorScheme).toBeUndefined();
+  expect(zitadel.placeRegistrationAfterIdp).toBeUndefined();
+});
+
 describe.each(Object.keys(themes) as ThemeName[])("theme %s", (name) => {
   test("Frame renders each slot exactly once", async () => {
     const { Frame } = await loadTheme(name);

@@ -19,7 +19,11 @@ Everything else under `apps/login` that is not listed here is new, or untouched 
 
 | File | Why |
 | --- | --- |
-| `apps/login/src/app/(login)/layout.tsx` | Renders the request's theme `Frame`, loads its stylesheet and writes the app's tokens. Replaces the stock page shell. |
+| `apps/login/src/app/(login)/layout.tsx` | Renders the request's theme `Frame`, loads its stylesheet, writes the app's tokens and passes the theme's `colorScheme` as the provider's forced theme. Replaces the stock page shell. |
+| `apps/login/src/app/(login)/loginname/page.tsx` | Passes the theme's `placeRegistrationAfterIdp` flag and the IdP block as `UsernameForm` children, so a theme can place the registration action after the IdP block in DOM order. |
+| `apps/login/src/components/username-form.tsx` | Optional `children` (rendered after the form) and `placeRegistrationAfterIdp`, which renders the existing registration action after them; default placement inside the form is unchanged. |
+| `apps/login/src/components/back-button.tsx` | Forwards its props to `Button`, so callers' `data-testid="back-button"` reaches the rendered button. |
+| `apps/login/src/components/theme-provider.tsx` | Optional `forcedTheme` forwarded to next-themes, leaving the saved preference untouched. |
 | `apps/login/src/components/dynamic-theme.tsx` | Now a server component. Hands the page's children to the theme's screen instead of choosing the layout itself. |
 | `apps/login/src/proxy.ts` | Looks up the app by client id and sets the theme headers and cookie for the request. |
 | `apps/login/src/i18n/request.ts` | Merges theme and app copy between the inherited hosted texts and the instance's and organisation's own texts. |

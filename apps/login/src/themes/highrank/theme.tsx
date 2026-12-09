@@ -6,6 +6,8 @@ export const theme: Theme = {
   Frame: HighRankFrame,
   screens: Object.fromEntries(SCREEN_NAMES.map((name) => [name, makeHighRankScreen(name)])) as Theme["screens"],
   stylesheet: "themes/highrank/theme.css",
+  colorScheme: "light",
+  placeRegistrationAfterIdp: true,
   copy: {
     en: () => import("./messages/en.json"),
   },

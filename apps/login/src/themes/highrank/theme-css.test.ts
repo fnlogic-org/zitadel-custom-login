@@ -8,7 +8,7 @@ const css = fs.readFileSync(THEME_CSS_PATH, "utf8");
 describe("highrank theme.css", () => {
   test('secondary button[type="button"] selectors exclude [data-testid="submit-button"]', () => {
     const matches = css.match(/button\[type="button"\][^,{]*/g) ?? [];
-    expect(matches.length).toBeGreaterThanOrEqual(2);
+    expect(matches.length).toBeGreaterThanOrEqual(1);
     for (const selector of matches) {
       expect(selector).toContain(':not([data-testid="submit-button"])');
     }
@@ -23,24 +23,34 @@ describe("highrank theme.css", () => {
     expect(css).not.toContain("Space Grotesk");
   });
 
-  test("forces the light colours under .dark and keeps no dark-surface values", () => {
-    const darkPage = css.match(/\.dark \[data-login-theme="highrank"\] \.hr-page\s*\{[^}]+\}/)?.[0] ?? "";
-    expect(darkPage).toContain("#f6f5ef");
+  test("has no .dark selectors: light is forced through the theme provider instead (see forced-theme.test.tsx)", () => {
+    expect(css).not.toContain(".dark [");
     expect(css).not.toContain("#3f463c");
-    expect(css).not.toContain("#555d49");
     expect(css).not.toContain("#20241d");
+    expect(css).toContain("color-scheme: light");
   });
 
-  test("hides the back button and reorders Create an account below the IdP button on the loginname screen", () => {
+  test("hides the back button on the loginname screen without reordering anything in CSS", () => {
     const backBlock = css.match(/\.hr-screen-loginname \[data-testid="back-button"\]\s*\{[^}]+\}/)?.[0] ?? "";
     expect(backBlock).toContain("display: none");
 
-    const wrapperBlock = css.match(/\.hr-screen-loginname \.hr-form > div\s*\{[^}]+\}/)?.[0] ?? "";
-    expect(wrapperBlock).toContain("order: 4");
+    expect(css.match(/(^|[\s;])order\s*:/g) ?? []).toHaveLength(0);
+    expect(css).not.toContain(".hr-form > form");
 
     const registerBlock = css.match(/\[data-testid="register-button"\]\s*\{[^}]+\}/)?.[0] ?? "";
-    expect(registerBlock).toContain("order: 5");
     expect(registerBlock).toContain("width: 100%");
+  });
+
+  test("scopes the generic secondary button rule to the form area and keeps the mobile card padding at 40px", () => {
+    expect(css).toContain('.hr-form button[type="button"]:not([data-testid="submit-button"])');
+    expect(css).not.toContain("padding: 28px 24px");
+  });
+
+  test("shows the mobile navigation only when the details menu is open, and the panel can scroll", () => {
+    expect(css).toContain(".hr-menu[open] .hr-nav");
+    expect(css).toContain("visibility: hidden");
+    expect(css).toContain("overflow-y: auto");
+    expect(css).toContain("scroll-margin-top: 92px");
   });
 
   test("styles the IdP label as the old or-divider with lines on both sides", () => {
@@ -68,7 +78,8 @@ describe("highrank theme.css", () => {
     expect(heading).toContain("margin: 0 0 28px");
   });
 
-  test("hides an empty intro paragraph (the empty loginname description)", () => {
-    expect(css).toContain(".hr-intro p:empty");
+  test("hides an intro paragraph only when its translation span is empty (other locales and admin texts stay visible)", () => {
+    expect(css).toContain(".hr-intro p:has(> span:empty)");
+    expect(css).not.toContain(".hr-intro p:empty");
   });
 });

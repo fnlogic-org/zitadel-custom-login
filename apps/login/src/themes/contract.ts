@@ -63,4 +63,8 @@ export interface Theme {
   /** Path under `public/`, e.g. `themes/highrank/theme.css`. */
   stylesheet?: string;
   copy?: Partial<Record<string, () => Promise<{ default: Messages }>>>;
+  /** Colour scheme forced through the theme provider (the saved preference is left untouched). */
+  colorScheme?: "light" | "dark";
+  /** Render the loginname screen's registration action after the IdP block (DOM order) instead of inside the form. */
+  placeRegistrationAfterIdp?: boolean;
 }

@@ -44,18 +44,22 @@ describe("HighRankFrame", () => {
     renderFrame({ key: "highrank-dev", label: "HighRank", siteUrl: SITE });
 
     expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#main-content");
-    expect(document.getElementById("main-content")).not.toBeNull();
+    expect(document.getElementById("main-content")).toHaveAttribute("tabindex", "-1");
   });
 
-  test("the menu toggle opens and closes the navigation", () => {
+  test("the menu is a native disclosure closed by Escape, which returns focus to the summary", () => {
     renderFrame({ key: "highrank-dev", label: "HighRank", siteUrl: SITE });
 
-    const toggle = screen.getByRole("button", { name: "Open navigation" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(toggle);
+    const details = document.querySelector("details")!;
+    const summary = document.querySelector("summary")!;
+    expect(details.hasAttribute("open")).toBe(false);
 
-    expect(screen.getByRole("button", { name: "Close navigation" })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("navigation", { name: "Main navigation" })).toHaveClass("is-open");
+    details.setAttribute("open", "");
+    fireEvent.keyDown(details, { key: "Escape" });
+
+    expect(details.hasAttribute("open")).toBe(false);
+    expect(document.activeElement).toBe(summary);
+    expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
   });
 
   test("renders plain brand text and no site links when app.siteUrl is absent", () => {

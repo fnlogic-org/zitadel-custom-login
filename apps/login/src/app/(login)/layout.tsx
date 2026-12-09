@@ -50,7 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html className={`${lato.className}`} suppressHydrationWarning>
       <head />
       <body>
-        <ThemeProvider>
+        <ThemeProvider forcedTheme={theme.colorScheme}>
           <Tooltip.Provider>
             {theme.stylesheet && (
               <link
