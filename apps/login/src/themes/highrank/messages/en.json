@@ -2,11 +2,50 @@
   "common": {
     "title": "Login with HighRank"
   },
+  "loginname": {
+    "title": "Sign in",
+    "description": "",
+    "register": "Create an account",
+    "labels": {
+      "loginname": "Email",
+      "usernameOrEmail": "Email"
+    }
+  },
+  "password": {
+    "verify": {
+      "title": "Sign in",
+      "description": "",
+      "submit": "Sign in",
+      "resetPassword": "Forgot password? Reset it"
+    },
+    "set": {
+      "title": "Sign in",
+      "submit": "Reset password"
+    },
+    "change": {
+      "title": "Sign in",
+      "description": "Choose a new password before you continue.",
+      "submit": "Save and continue"
+    }
+  },
   "idp": {
-    "signInWithZitadel": "Sign in with HighRank"
+    "signInWithZitadel": "Sign in with HighRank",
+    "orSignInWith": "or",
+    "signInWithGoogle": "Continue with Google"
   },
   "register": {
-    "description": "Create your HighRank account."
+    "title": "Sign in",
+    "description": "Create your account. We will email you a code to confirm the address.",
+    "submit": "Create account",
+    "labels": {
+      "email": "Email"
+    }
+  },
+  "verify": {
+    "verify": {
+      "title": "Sign in",
+      "submit": "Verify"
+    }
   },
   "device": {
     "request": {

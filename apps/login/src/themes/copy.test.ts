@@ -127,8 +127,17 @@ describe("copy overrides", () => {
   test("highrank copy replaces the stock wording on its own locale", async () => {
     const highrank = await loadTheme("highrank");
     const merged = await composeMessages(en as Messages, undefined, highrank, null, "en", {}, {});
-    expect((merged.register as Messages).description).toBe("Create your HighRank account.");
+    expect((merged.register as Messages).description).toBe(
+      "Create your account. We will email you a code to confirm the address.",
+    );
     expect((merged.common as Messages).title).toBe("Login with HighRank");
+    expect((merged.loginname as Messages).title).toBe("Sign in");
+    expect((merged.loginname as Messages).description).toBe("");
+    expect((merged.loginname as Messages).register).toBe("Create an account");
+    expect(((merged.loginname as Messages).labels as Messages).loginname).toBe("Email");
+    expect((merged.idp as Messages).orSignInWith).toBe("or");
+    expect(((merged.password as Messages).verify as Messages).submit).toBe("Sign in");
+    expect((merged.register as Messages).submit).toBe("Create account");
   });
 
   test("an admin text wins over the theme copy, also when it equals the stock wording", async () => {
@@ -173,8 +182,10 @@ describe("copy overrides", () => {
     expect(Object.getPrototypeOf(merged)).toBe(Object.prototype);
     expect((merged.register as Messages).title).toBe("Org register");
     // the sibling keys survive instead of the merge replacing the catalogue
-    expect((merged.register as Messages).description).toBe("Create your HighRank account.");
-    expect((merged.loginname as Messages).title).toBe((en as Messages & { loginname: Messages }).loginname.title);
+    expect((merged.register as Messages).description).toBe(
+      "Create your account. We will email you a code to confirm the address.",
+    );
+    expect((merged.loginname as Messages).title).toBe("Sign in");
   });
   test("without theme or app copy the stock theme keeps a hosted system default that differs from the bundled catalogue", async () => {
     const stock = en as Messages;
@@ -192,7 +203,9 @@ describe("copy overrides", () => {
     const inherited = structuredClone(stock) as Messages;
 
     const themed = await composeMessages(stock, inherited, highrank, null, "en", {}, {});
-    expect((themed.register as Messages).description).toBe("Create your HighRank account.");
+    expect((themed.register as Messages).description).toBe(
+      "Create your account. We will email you a code to confirm the address.",
+    );
 
     const admin = await composeMessages(
       stock,

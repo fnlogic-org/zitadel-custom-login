@@ -1,73 +1,87 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
 import { HighRankFrame } from "./frame";
 
 afterEach(cleanup);
 
-describe("HighRankFrame", () => {
-  test("renders mark and wordmark as a link to app.siteUrl when present", () => {
-    render(
-      <HighRankFrame
-        languageSwitcher={<span data-testid="language" />}
-        colorModeSwitch={<span data-testid="color" />}
-        app={{ key: "highrank-dev", label: "HighRank", siteUrl: "https://dev-highrank.fnroot.com" }}
-      >
-        <div data-testid="children" />
-      </HighRankFrame>,
-    );
+const SITE = "https://dev-highrank.fnroot.com";
 
-    const link = screen.getByRole("link", { name: /HighRank/i });
-    expect(link).toHaveAttribute("href", "https://dev-highrank.fnroot.com");
-    expect(screen.getByTestId("language")).toBeInTheDocument();
-    expect(screen.getByTestId("color")).toBeInTheDocument();
+function renderFrame(app: Parameters<typeof HighRankFrame>[0]["app"]) {
+  return render(
+    <HighRankFrame
+      languageSwitcher={<span data-testid="language" />}
+      colorModeSwitch={<span data-testid="color" />}
+      app={app}
+    >
+      <div data-testid="children" />
+    </HighRankFrame>,
+  );
+}
+
+describe("HighRankFrame", () => {
+  test("renders the old site header and footer, linked to app.siteUrl, without the switchers", () => {
+    renderFrame({ key: "highrank-dev", label: "HighRank", siteUrl: SITE });
+
+    expect(screen.getByRole("link", { name: "HighRank home" })).toHaveAttribute("href", SITE);
+    expect(screen.getByRole("link", { name: "Pricing" })).toHaveAttribute("href", `${SITE}/pricing`);
+    expect(screen.getByRole("link", { name: "Run free audit" })).toHaveAttribute("href", `${SITE}/#audit`);
+    expect(screen.getByRole("link", { name: "Whitepaper" })).toHaveAttribute("href", `${SITE}/whitepaper`);
+    expect(screen.getByRole("link", { name: "Contact us" })).toHaveAttribute("href", `${SITE}/contact-us`);
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", `${SITE}/login`);
+
+    expect(screen.getByRole("link", { name: "Back to top" })).toHaveAttribute("href", "#main-content");
+    expect(screen.getByRole("link", { name: "About" })).toHaveAttribute("href", `${SITE}/about`);
+    expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", `${SITE}/legal/terms`);
+    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", `${SITE}/legal/privacy`);
+    expect(screen.getByText("© 2026 HighRank")).toBeInTheDocument();
+
+    expect(screen.queryByTestId("language")).toBeNull();
+    expect(screen.queryByTestId("color")).toBeNull();
     expect(screen.getByTestId("children")).toBeInTheDocument();
   });
 
-  test("renders wordmark as plain text without a link when app.siteUrl is absent", () => {
-    render(
-      <HighRankFrame
-        languageSwitcher={<span data-testid="language" />}
-        colorModeSwitch={<span data-testid="color" />}
-        app={{ key: "highrank", label: "HighRank" }}
-      >
-        <div data-testid="children" />
-      </HighRankFrame>,
-    );
+  test("renders a skip link to the main landmark", () => {
+    renderFrame({ key: "highrank-dev", label: "HighRank", siteUrl: SITE });
 
-    expect(screen.queryByRole("link")).toBeNull();
-    expect(screen.getByText("HighRank")).toBeInTheDocument();
-    expect(screen.getByTestId("language")).toBeInTheDocument();
-    expect(screen.getByTestId("color")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#main-content");
+    expect(document.getElementById("main-content")).not.toBeNull();
   });
 
-  test("renders wordmark as plain text without a link when app is null", () => {
-    render(
-      <HighRankFrame
-        languageSwitcher={<span data-testid="language" />}
-        colorModeSwitch={<span data-testid="color" />}
-        app={null}
-      >
-        <div data-testid="children" />
-      </HighRankFrame>,
-    );
+  test("the menu toggle opens and closes the navigation", () => {
+    renderFrame({ key: "highrank-dev", label: "HighRank", siteUrl: SITE });
 
-    expect(screen.queryByRole("link")).toBeNull();
-    expect(screen.getByText("HighRank")).toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: "Open navigation" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+
+    expect(screen.getByRole("button", { name: "Close navigation" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("navigation", { name: "Main navigation" })).toHaveClass("is-open");
+  });
+
+  test("renders plain brand text and no site links when app.siteUrl is absent", () => {
+    renderFrame({ key: "highrank", label: "HighRank" });
+
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Skip to content" })).toBeInTheDocument();
+    expect(screen.getAllByText("HighRank").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("© 2026 HighRank")).toBeInTheDocument();
+    expect(screen.queryByTestId("language")).toBeNull();
+    expect(screen.queryByTestId("color")).toBeNull();
+  });
+
+  test("renders plain brand text without a link when app is null", () => {
+    renderFrame(null);
+
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getAllByText("HighRank").length).toBeGreaterThanOrEqual(2);
   });
 
   test("renders the app's label as the wordmark, and keeps the H mark", () => {
-    render(
-      <HighRankFrame
-        languageSwitcher={<span data-testid="language" />}
-        colorModeSwitch={<span data-testid="color" />}
-        app={{ key: "other", label: "Other Product" }}
-      >
-        <div data-testid="children" />
-      </HighRankFrame>,
-    );
+    renderFrame({ key: "other", label: "Other Product" });
 
-    expect(screen.getByText("Other Product")).toBeInTheDocument();
+    expect(screen.getAllByText("Other Product").length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText("HighRank")).toBeNull();
-    expect(screen.getByText("H")).toBeInTheDocument();
+    expect(screen.getAllByText("H").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("© 2026 Other Product")).toBeInTheDocument();
   });
 });
