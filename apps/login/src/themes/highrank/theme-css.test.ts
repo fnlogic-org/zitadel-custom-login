@@ -31,7 +31,8 @@ describe("highrank theme.css", () => {
   });
 
   test("hides the back button on the loginname screen without reordering anything in CSS", () => {
-    const backBlock = css.match(/\.hr-screen-loginname \[data-testid="back-button"\]\s*\{[^}]+\}/)?.[0] ?? "";
+    const backBlock =
+      css.match(/\.hr-screen-loginname \[data-entry="first"\] \[data-testid="back-button"\]\s*\{[^}]+\}/)?.[0] ?? "";
     expect(backBlock).toContain("display: none");
 
     expect(css.match(/(^|[\s;])order\s*:/g) ?? []).toHaveLength(0);
@@ -47,7 +48,8 @@ describe("highrank theme.css", () => {
   });
 
   test("shows the mobile navigation only when the details menu is open, and the panel can scroll", () => {
-    expect(css).toContain(".hr-menu[open] .hr-nav");
+    expect(css).toContain(".hr-nav-desktop");
+    expect(css).toContain(".hr-menu[open] .hr-nav-mobile");
     expect(css).toContain("visibility: hidden");
     expect(css).toContain("overflow-y: auto");
     expect(css).toContain("scroll-margin-top: 92px");
@@ -78,8 +80,10 @@ describe("highrank theme.css", () => {
     expect(heading).toContain("margin: 0 0 28px");
   });
 
-  test("hides an intro paragraph only when its translation span is empty (other locales and admin texts stay visible)", () => {
-    expect(css).toContain(".hr-intro p:has(> span:empty)");
+  test("hides an intro paragraph only when its sole child is the empty loginname/password description span", () => {
+    expect(css).toContain('span[data-i18n-key="loginname.description"]:empty:only-child');
+    expect(css).toContain('span[data-i18n-key="password.verify.description"]:empty:only-child');
+    expect(css).not.toContain(".hr-intro p:has(> span:empty)");
     expect(css).not.toContain(".hr-intro p:empty");
   });
 });

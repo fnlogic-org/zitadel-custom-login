@@ -1,6 +1,7 @@
 {
   "common": {
-    "title": "Login with HighRank"
+    "title": "Login with HighRank",
+    "useDifferentAccount": "Use a different account"
   },
   "loginname": {
     "title": "Sign in",

@@ -78,7 +78,7 @@ export default async function Page(props: { searchParams: Promise<Record<string 
         </p>
       </div>
 
-      <div className="w-full">
+      <div className="w-full" data-entry={searchParams?.from === "accounts" ? "accounts" : "first"}>
         {loginSettings?.allowLocalAuthentication ? (
           <UsernameForm
             loginName={loginName}

@@ -104,6 +104,9 @@ export default async function Page(props: { searchParams: Promise<Record<string 
     params.append("orgDomain", orgDomain);
   }
 
+  // Marks the account-selection entry so the loginname screen can keep its back navigation.
+  params.append("from", "accounts");
+
   return (
     <DynamicTheme branding={branding}>
       <div className="flex flex-col space-y-4">

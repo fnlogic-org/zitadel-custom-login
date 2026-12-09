@@ -20,7 +20,11 @@ Everything else under `apps/login` that is not listed here is new, or untouched 
 | File | Why |
 | --- | --- |
 | `apps/login/src/app/(login)/layout.tsx` | Renders the request's theme `Frame`, loads its stylesheet, writes the app's tokens and passes the theme's `colorScheme` as the provider's forced theme. Replaces the stock page shell. |
-| `apps/login/src/app/(login)/loginname/page.tsx` | Passes the theme's `placeRegistrationAfterIdp` flag and the IdP block as `UsernameForm` children, so a theme can place the registration action after the IdP block in DOM order. |
+| `apps/login/src/app/(login)/loginname/page.tsx` | Passes the theme's `placeRegistrationAfterIdp` flag and the IdP block as `UsernameForm` children, so a theme can place the registration action after the IdP block in DOM order; stamps `data-entry` (`first`/`accounts`) on the form container so a theme can scope first-entry-only styling. |
+| `apps/login/src/app/(login)/accounts/page.tsx` | The "Add another account" link appends `from=accounts`, marking the account-selection entry for the loginname screen. |
+| `apps/login/src/components/theme-wrapper.tsx` | Skips the branding theme-mode side effects (`.dark` toggling and the `cp-theme` write) while a theme forces a colour scheme via next-themes. |
+| `apps/login/src/components/user-avatar.tsx` | The account-switch link gets the localized `common.useDifferentAccount` accessible label. |
+| `apps/login/locales/en.json` | Adds `common.useDifferentAccount`; other locales fall back to the English text through the merge order. |
 | `apps/login/src/components/username-form.tsx` | Optional `children` (rendered after the form) and `placeRegistrationAfterIdp`, which renders the existing registration action after them; default placement inside the form is unchanged. |
 | `apps/login/src/components/back-button.tsx` | Forwards its props to `Button`, so callers' `data-testid="back-button"` reaches the rendered button. |
 | `apps/login/src/components/theme-provider.tsx` | Optional `forcedTheme` forwarded to next-themes, leaving the saved preference untouched. |

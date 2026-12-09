@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
 import { HighRankFrame } from "./frame";
 
@@ -23,16 +23,21 @@ describe("HighRankFrame", () => {
     renderFrame({ key: "highrank-dev", label: "HighRank", siteUrl: SITE });
 
     expect(screen.getByRole("link", { name: "HighRank home" })).toHaveAttribute("href", SITE);
-    expect(screen.getByRole("link", { name: "Pricing" })).toHaveAttribute("href", `${SITE}/pricing`);
-    expect(screen.getByRole("link", { name: "Run free audit" })).toHaveAttribute("href", `${SITE}/#audit`);
-    expect(screen.getByRole("link", { name: "Whitepaper" })).toHaveAttribute("href", `${SITE}/whitepaper`);
-    expect(screen.getByRole("link", { name: "Contact us" })).toHaveAttribute("href", `${SITE}/contact-us`);
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", `${SITE}/login`);
+
+    const desktopNav = screen
+      .getAllByRole("navigation", { name: "Main navigation" })
+      .find((nav) => nav.closest("details") === null)!;
+    expect(within(desktopNav).getByRole("link", { name: "Pricing" })).toHaveAttribute("href", `${SITE}/pricing`);
+    expect(within(desktopNav).getByRole("link", { name: "Run free audit" })).toHaveAttribute("href", `${SITE}/#audit`);
+    expect(within(desktopNav).getByRole("link", { name: "Whitepaper" })).toHaveAttribute("href", `${SITE}/whitepaper`);
+    expect(within(desktopNav).getByRole("link", { name: "Contact us" })).toHaveAttribute("href", `${SITE}/contact-us`);
+    expect(within(desktopNav).getByRole("link", { name: "Sign in" })).toHaveAttribute("href", `${SITE}/login`);
 
     expect(screen.getByRole("link", { name: "Back to top" })).toHaveAttribute("href", "#main-content");
-    expect(screen.getByRole("link", { name: "About" })).toHaveAttribute("href", `${SITE}/about`);
-    expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", `${SITE}/legal/terms`);
-    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", `${SITE}/legal/privacy`);
+    const footer = document.querySelector("footer")!;
+    expect(within(footer).getByRole("link", { name: "About" })).toHaveAttribute("href", `${SITE}/about`);
+    expect(within(footer).getByRole("link", { name: "Terms" })).toHaveAttribute("href", `${SITE}/legal/terms`);
+    expect(within(footer).getByRole("link", { name: "Privacy" })).toHaveAttribute("href", `${SITE}/legal/privacy`);
     expect(screen.getByText("© 2026 HighRank")).toBeInTheDocument();
 
     expect(screen.queryByTestId("language")).toBeNull();
@@ -59,7 +64,21 @@ describe("HighRankFrame", () => {
 
     expect(details.hasAttribute("open")).toBe(false);
     expect(document.activeElement).toBe(summary);
-    expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
+    expect(screen.getAllByRole("navigation", { name: "Main navigation" })).toHaveLength(2);
+  });
+
+  test("renders the desktop navigation outside any details element (the disclosure is mobile-only)", () => {
+    renderFrame({ key: "highrank-dev", label: "HighRank", siteUrl: SITE });
+
+    const navs = screen.getAllByRole("navigation", { name: "Main navigation" });
+    const desktopNav = navs.find((nav) => nav.closest("details") === null);
+    const mobileNav = navs.find((nav) => nav.closest("details") !== null);
+
+    expect(desktopNav).toBeDefined();
+    expect(desktopNav!.closest("details")).toBeNull();
+    expect(within(desktopNav!).getByRole("link", { name: "Pricing" })).toHaveAttribute("href", `${SITE}/pricing`);
+    expect(mobileNav).toBeDefined();
+    expect(within(mobileNav!).getByRole("link", { name: "Sign in" })).toHaveAttribute("href", `${SITE}/login`);
   });
 
   test("renders plain brand text and no site links when app.siteUrl is absent", () => {

@@ -131,6 +131,7 @@ describe("copy overrides", () => {
       "Create your account. We will email you a code to confirm the address.",
     );
     expect((merged.common as Messages).title).toBe("Login with HighRank");
+    expect((merged.common as Messages).useDifferentAccount).toBe("Use a different account");
     expect((merged.loginname as Messages).title).toBe("Sign in");
     expect((merged.loginname as Messages).description).toBe("");
     expect((merged.loginname as Messages).register).toBe("Create an account");

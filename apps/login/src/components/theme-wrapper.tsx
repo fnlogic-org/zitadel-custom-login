@@ -12,7 +12,7 @@ type Props = {
 };
 
 export const ThemeWrapper = ({ children, branding }: Props) => {
-  const { setTheme: setNextTheme } = useTheme();
+  const { setTheme: setNextTheme, forcedTheme } = useTheme();
 
   useEffect(() => {
     setTheme(document, branding);
@@ -87,6 +87,9 @@ export const ThemeWrapper = ({ children, branding }: Props) => {
   // Uses useLayoutEffect to apply before paint and writes the forced value
   // to localStorage so next-themes doesn't fall back to system default.
   useLayoutEffect(() => {
+    // A forced theme (set by the request's theme) wins over the branding mode:
+    // don't toggle the class or overwrite the saved preference.
+    if (forcedTheme) return;
     if (branding?.themeMode !== undefined) {
       switch (branding.themeMode) {
         case ThemeMode.LIGHT:

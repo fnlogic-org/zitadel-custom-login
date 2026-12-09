@@ -20,6 +20,26 @@ export function HighRankFrame({ children, app }: FrameProps) {
     toggleRef.current?.focus();
   };
 
+  const navLinks = base ? (
+    <>
+      <a href={`${base}/pricing`} onClick={closeMenu}>
+        Pricing
+      </a>
+      <a className="hr-nav-cta" href={`${base}/#audit`} onClick={closeMenu}>
+        Run free audit
+      </a>
+      <a href={`${base}/whitepaper`} onClick={closeMenu}>
+        Whitepaper
+      </a>
+      <a href={`${base}/contact-us`} onClick={closeMenu}>
+        Contact us
+      </a>
+      <a href={`${base}/login`} onClick={closeMenu}>
+        Sign in
+      </a>
+    </>
+  ) : null;
+
   const brand = (
     <>
       <span className="hr-mark" aria-hidden="true">
@@ -44,29 +64,20 @@ export function HighRankFrame({ children, app }: FrameProps) {
             <span className="hr-brand">{brand}</span>
           )}
           {base && (
-            <details className="hr-menu" ref={menuRef} onKeyDown={onMenuKeyDown}>
-              <summary className="hr-menu-toggle" ref={toggleRef} aria-label="Menu">
-                <span aria-hidden="true" />
-                <span aria-hidden="true" />
-              </summary>
-              <nav className="hr-nav" aria-label="Main navigation">
-                <a href={`${base}/pricing`} onClick={closeMenu}>
-                  Pricing
-                </a>
-                <a className="hr-nav-cta" href={`${base}/#audit`} onClick={closeMenu}>
-                  Run free audit
-                </a>
-                <a href={`${base}/whitepaper`} onClick={closeMenu}>
-                  Whitepaper
-                </a>
-                <a href={`${base}/contact-us`} onClick={closeMenu}>
-                  Contact us
-                </a>
-                <a href={`${base}/login`} onClick={closeMenu}>
-                  Sign in
-                </a>
+            <>
+              <nav className="hr-nav hr-nav-desktop" aria-label="Main navigation">
+                {navLinks}
               </nav>
-            </details>
+              <details className="hr-menu" ref={menuRef} onKeyDown={onMenuKeyDown}>
+                <summary className="hr-menu-toggle" ref={toggleRef} aria-label="Menu">
+                  <span aria-hidden="true" />
+                  <span aria-hidden="true" />
+                </summary>
+                <nav className="hr-nav hr-nav-mobile" aria-label="Main navigation">
+                  {navLinks}
+                </nav>
+              </details>
+            </>
           )}
         </div>
       </header>
