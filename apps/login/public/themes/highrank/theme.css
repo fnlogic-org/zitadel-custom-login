@@ -689,7 +689,7 @@
   display: none;
 }
 
-[data-login-theme="highrank"] .hr-screen-loginname [data-testid="register-button"] {
+[data-login-theme="highrank"] .hr-screen-loginname div.hr-form button[data-testid="register-button"] {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -707,13 +707,13 @@
     border-color 0.2s;
 }
 
-[data-login-theme="highrank"] .hr-screen-loginname [data-testid="register-button"]:hover,
-[data-login-theme="highrank"] .hr-screen-loginname [data-testid="register-button"]:focus-visible {
+[data-login-theme="highrank"] .hr-screen-loginname div.hr-form button[data-testid="register-button"]:hover,
+[data-login-theme="highrank"] .hr-screen-loginname div.hr-form button[data-testid="register-button"]:focus-visible {
   border-color: var(--lt-line, #dddcd3);
   background: var(--lt-input-bg, #f8f7f1);
 }
 
-[data-login-theme="highrank"] .hr-screen-loginname [data-testid="register-button"]:disabled {
+[data-login-theme="highrank"] .hr-screen-loginname div.hr-form button[data-testid="register-button"]:disabled {
   opacity: 0.6;
   cursor: default;
 }

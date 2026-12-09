@@ -198,6 +198,34 @@ describe("highrank theme.css", () => {
     expect(backBlock).toContain("height: auto");
   });
 
+  test("loginname register button rules outrank the generic secondary button rule", () => {
+    const baseSelector =
+      '[data-login-theme="highrank"] .hr-screen-loginname div.hr-form button[data-testid="register-button"]';
+    expect(css).toContain(baseSelector);
+    expect(css).toContain(`${baseSelector}:hover`);
+    expect(css).toContain(`${baseSelector}:focus-visible`);
+    expect(css).toContain(`${baseSelector}:disabled`);
+    expect(css).not.toContain('.hr-screen-loginname [data-testid="register-button"]');
+
+    const genericIndex = css.indexOf('.hr-form button[type="button"]:not([data-testid="submit-button"])');
+    expect(genericIndex).toBeGreaterThanOrEqual(0);
+    expect(css.indexOf(baseSelector)).toBeGreaterThan(genericIndex);
+
+    const registerBlock =
+      css.match(/\.hr-screen-loginname div\.hr-form button\[data-testid="register-button"\]\s*\{[^}]+\}/)?.[0] ?? "";
+    expect(registerBlock).toContain("background: transparent");
+    expect(registerBlock).toContain("border: 1px solid transparent");
+    expect(registerBlock).toContain("width: 100%");
+    expect(registerBlock).toContain("font: 600 13px/1");
+
+    const hoverBlock =
+      css.match(
+        /button\[data-testid="register-button"\]:hover,\s*\[data-login-theme="highrank"\][^,{]*:focus-visible\s*\{[^}]+\}/,
+      )?.[0] ?? "";
+    expect(hoverBlock).toContain("border-color: var(--lt-line, #dddcd3)");
+    expect(hoverBlock).toContain("background: var(--lt-input-bg, #f8f7f1)");
+  });
+
   test("hides an intro paragraph only when its sole child is the empty loginname/password description span", () => {
     expect(css).toContain('span[data-i18n-key="loginname.description"]:empty:only-child');
     expect(css).toContain('span[data-i18n-key="password.verify.description"]:empty:only-child');
