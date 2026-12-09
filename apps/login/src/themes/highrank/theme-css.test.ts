@@ -81,20 +81,121 @@ describe("highrank theme.css", () => {
   });
 
   test("gives back+continue rows a clear gap, equal height and a growing second button, scoped to the back+submit row shape", () => {
-    const row = css.match(/\.hr-form div\.flex\.flex-row\.w-full:has\(> button ~ button\)\s*\{[^}]+\}/)?.[0] ?? "";
-    expect(css).toContain('[data-login-theme="highrank"] .hr-form div.flex.flex-row.w-full:has(> button ~ button)');
+    const normalized = css.replace(/\s+/g, " ");
+    const row =
+      normalized.match(
+        /\.hr-form div\.flex\.flex-row\.w-full:has\(> button ~ button\):not\(:has\(> \[data-testid="deny-button"\]\)\)\s*\{[^}]+\}/,
+      )?.[0] ?? "";
+    expect(normalized).toContain(
+      '[data-login-theme="highrank"] .hr-form div.flex.flex-row.w-full:has(> button ~ button):not(:has(> [data-testid="deny-button"]))',
+    );
     expect(row).toContain("gap: 12px");
     expect(row).toContain("align-items: stretch");
 
     const buttons =
-      css.match(/\.hr-form div\.flex\.flex-row\.w-full:has\(> button ~ button\) > button\s*\{[^}]+\}/)?.[0] ?? "";
+      normalized.match(
+        /\.hr-form div\.flex\.flex-row\.w-full:has\(> button ~ button\):not\(:has\(> \[data-testid="deny-button"\]\)\) > button \{[^}]+\}/,
+      )?.[0] ?? "";
     expect(buttons).toContain("width: auto");
     expect(buttons).toContain("height: 48px");
 
-    const secondButton = css.match(/> button ~ button\s*\{[^}]+\}/)?.[0] ?? "";
+    const secondButton = normalized.match(/> button ~ button \{[^}]+\}/)?.[0] ?? "";
     expect(secondButton).toContain("flex: 1 1 0");
 
     expect(css).toContain("gap: 10px");
+  });
+
+  test("back+continue row selector matches a username row but not the consent deny row", () => {
+    const normalized = css.replace(/\s+/g, " ");
+    const rowSelector =
+      normalized.match(
+        /\[data-login-theme="highrank"\] \.hr-form div\.flex\.flex-row\.w-full:has\(> button ~ button\):not\(:has\(> \[data-testid="deny-button"\]\)\)/,
+      )?.[0] ?? "";
+    expect(rowSelector).not.toBe("");
+
+    const allRowSelectors = normalized.match(/div\.flex\.flex-row\.w-full:has\(> button ~ button\)/g) ?? [];
+    const excludedRowSelectors =
+      normalized.match(
+        /div\.flex\.flex-row\.w-full:has\(> button ~ button\):not\(:has\(> \[data-testid="deny-button"\]\)\)/g,
+      ) ?? [];
+    expect(allRowSelectors.length).toBeGreaterThan(0);
+    expect(excludedRowSelectors.length).toBe(allRowSelectors.length);
+
+    document.body.innerHTML = `
+      <div data-login-theme="highrank">
+        <div class="hr-screen-loginname">
+          <div class="hr-form">
+            <form>
+              <div class="mt-4 flex w-full flex-row items-center">
+                <button type="button" data-testid="back-button">Back</button>
+                <span class="flex-grow"></span>
+                <button type="submit" data-testid="submit-button">Continue</button>
+              </div>
+            </form>
+          </div>
+        </div>
+        <div class="hr-screen-device-consent">
+          <div class="hr-form">
+            <div>
+              <div class="mt-4 flex w-full flex-row items-center">
+                <button type="button" data-testid="deny-button">Deny</button>
+                <span class="flex-grow"></span>
+                <button type="button" data-testid="submit-button">Approve</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    const usernameRow = document.querySelector<HTMLElement>('[data-testid="back-button"]')?.closest<HTMLElement>("div.flex");
+    const consentRow = document.querySelector<HTMLElement>('[data-testid="deny-button"]')?.closest<HTMLElement>("div.flex");
+    expect(usernameRow).toBeTruthy();
+    expect(consentRow).toBeTruthy();
+    if (!usernameRow || !consentRow) return;
+
+    let selectorSupported = true;
+    try {
+      usernameRow.matches(rowSelector);
+    } catch {
+      selectorSupported = false;
+    }
+    if (selectorSupported) {
+      expect(usernameRow.matches(rowSelector)).toBe(true);
+      expect(consentRow.matches(rowSelector)).toBe(false);
+      expect(Array.from(document.querySelectorAll(rowSelector))).toEqual([usernameRow]);
+    } else {
+      // jsdom's nwsapi rejects a quoted attribute selector inside :not(:has(...)), so it cannot
+      // evaluate the full row selector. The base selector still matches both rows, the consent
+      // row is the one carrying the deny button, and rowSelector is the base selector plus the
+      // :not(:has(> [data-testid="deny-button"])) exclusion (asserted on every row rule above).
+      const baseSelector = rowSelector.replace(/:not\(:has\(> \[data-testid="deny-button"\]\)\)$/, "");
+      expect(baseSelector).not.toBe(rowSelector);
+      expect(rowSelector.endsWith(':not(:has(> [data-testid="deny-button"]))')).toBe(true);
+      expect(usernameRow.matches(baseSelector)).toBe(true);
+      expect(consentRow.matches(baseSelector)).toBe(true);
+      expect(consentRow.querySelector('[data-testid="deny-button"]')?.parentElement).toBe(consentRow);
+      expect(usernameRow.querySelector('[data-testid="deny-button"]')).toBeNull();
+    }
+
+    document.body.innerHTML = "";
+  });
+
+  test("password back and reset text-link rules outrank the generic secondary button rule", () => {
+    const backSelector = '[data-login-theme="highrank"] .hr-screen-password div.hr-form button[data-testid="back-button"]';
+    const resetSelector = '[data-login-theme="highrank"] .hr-screen-password div.hr-form button[data-testid="reset-button"]';
+    expect(css).toContain(backSelector);
+    expect(css).toContain(resetSelector);
+
+    const genericIndex = css.indexOf('.hr-form button[type="button"]:not([data-testid="submit-button"])');
+    expect(genericIndex).toBeGreaterThanOrEqual(0);
+    expect(css.indexOf(backSelector)).toBeGreaterThan(genericIndex);
+    expect(css.indexOf(resetSelector)).toBeGreaterThan(genericIndex);
+
+    const backBlock =
+      css.match(/\.hr-screen-password div\.hr-form button\[data-testid="back-button"\]\s*\{[^}]+\}/)?.[0] ?? "";
+    expect(backBlock).toContain("background: transparent");
+    expect(backBlock).toContain("border: 0");
+    expect(backBlock).toContain("height: auto");
   });
 
   test("hides an intro paragraph only when its sole child is the empty loginname/password description span", () => {
