@@ -3,9 +3,10 @@ import { DynamicTheme } from "@/components/dynamic-theme";
 import { PasswordForm } from "@/components/password-form";
 import { Translated } from "@/components/translated";
 import { UserAvatar } from "@/components/user-avatar";
+import { getRequestTheme } from "@/themes/request";
 import { getServiceConfig } from "@/lib/server/service-url";
 import { loadMostRecentSession } from "@/lib/server/session";
-import { getBrandingSettings, getDefaultOrg, getLoginSettings } from "@/lib/server/zitadel";
+import { getActiveIdentityProviders, getBrandingSettings, getDefaultOrg, getLoginSettings } from "@/lib/server/zitadel";
 import { Organization } from "@zitadel/proto/zitadel/org/v2/org_pb";
 import { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -50,6 +51,12 @@ export default async function Page(props: { searchParams: Promise<Record<string 
     organization: organization ?? sessionFactors?.factors?.user?.organizationId ?? defaultOrganization,
   });
 
+  const identityProviders = await getActiveIdentityProviders({
+    serviceConfig,
+    orgId: organization ?? sessionFactors?.factors?.user?.organizationId ?? defaultOrganization,
+  }).then((resp) => resp.identityProviders);
+  const { theme } = await getRequestTheme();
+
   return (
     <DynamicTheme branding={branding}>
       <div className="flex flex-col space-y-4">
@@ -92,6 +99,8 @@ export default async function Page(props: { searchParams: Promise<Record<string 
             organization={organization} // stick to "organization" as we still want to do user discovery based on the searchParams not the default organization, later the organization is determined by the found user
             defaultOrganization={defaultOrganization}
             loginSettings={loginSettings}
+            identityProviders={identityProviders}
+            labelsFromCopy={theme.idpLabelsFromCopy === true}
           />
         )}
       </div>

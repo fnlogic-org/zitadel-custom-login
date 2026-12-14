@@ -4,7 +4,7 @@ import { resetPassword, sendPassword } from "@/lib/actions/password";
 import { handleServerActionResponse } from "@/lib/client-utils";
 import { create } from "@zitadel/client";
 import { ChecksSchema } from "@zitadel/proto/zitadel/session/v2/session_service_pb";
-import { LoginSettings } from "@zitadel/proto/zitadel/settings/v2/login_settings_pb";
+import { IdentityProvider, LoginSettings } from "@zitadel/proto/zitadel/settings/v2/login_settings_pb";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -14,6 +14,7 @@ import { AutoSubmitForm } from "./auto-submit-form";
 import { BackButton } from "./back-button";
 import { Button, ButtonVariants } from "./button";
 import { TextInput } from "./input";
+import { SignInWithIdp } from "./sign-in-with-idp";
 import { Spinner } from "./spinner";
 import { Translated } from "./translated";
 
@@ -27,9 +28,19 @@ type Props = {
   organization?: string;
   defaultOrganization?: string;
   requestId?: string;
+  identityProviders?: IdentityProvider[];
+  labelsFromCopy?: boolean;
 };
 
-export function PasswordForm({ loginSettings, loginName, organization, defaultOrganization, requestId }: Props) {
+export function PasswordForm({
+  loginSettings,
+  loginName,
+  organization,
+  defaultOrganization,
+  requestId,
+  identityProviders,
+  labelsFromCopy,
+}: Props) {
   const { register, handleSubmit, formState } = useForm<Inputs>({
     mode: "onChange",
   });
@@ -163,6 +174,18 @@ export function PasswordForm({ loginSettings, loginName, organization, defaultOr
           </Button>
         </div>
       </form>
+
+      {loginSettings?.allowExternalIdp && !!identityProviders?.length && (
+        <div className="w-full pt-6">
+          <SignInWithIdp
+            identityProviders={identityProviders}
+            requestId={requestId}
+            organization={organization}
+            loginHint={loginName}
+            labelsFromCopy={labelsFromCopy}
+          />
+        </div>
+      )}
     </>
   );
 }
