@@ -575,7 +575,7 @@ describe("sendLoginname", () => {
         });
       });
 
-      test("should redirect to IDP when no passkey but IDP available", async () => {
+      test("should offer the password page when the account has a password and a linked IDP", async () => {
         mockListAuthenticationMethodTypes.mockResolvedValue({
           authMethodTypes: [AuthenticationMethodType.PASSWORD, AuthenticationMethodType.IDP],
         });
@@ -588,7 +588,10 @@ describe("sendLoginname", () => {
           loginName: "user@example.com",
         });
 
-        expect(result).toEqual({ redirect: "https://idp.example.com/auth" });
+        expect(mockStartIdentityProviderFlow).not.toHaveBeenCalled();
+        expect(result).toHaveProperty("redirect");
+        expect((result as any).redirect).toMatch(/^\/password\?/);
+        expect((result as any).redirect).toContain("loginName=user%40example.com");
       });
 
       test("should fall back to password when user has password and multiple IDP links", async () => {
