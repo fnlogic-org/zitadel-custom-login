@@ -1,0 +1,63 @@
+FROM node:22-bookworm-slim AS build
+WORKDIR /src
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates && \
+    rm -rf /var/lib/apt/lists/* && \
+    corepack enable
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    NX_DAEMON=false \
+    NX_NO_CLOUD=true \
+    CYPRESS_INSTALL_BINARY=0 \
+    CI=true
+
+COPY . .
+# The context excludes apps/login/.env so a local file cannot reach the image or its cache. Upstream
+# tracks this file and its build script removes it from the standalone output, so write its defaults here.
+RUN printf '%s\n' \
+      'NEXT_PUBLIC_BASE_PATH=/ui/v2/login' \
+      'EMAIL_VERIFICATION=false' \
+      'ZITADEL_API_URL=http://localhost:8080' \
+      'ZITADEL_SERVICE_USER_TOKEN_FILE=../../login-client.pat' \
+      > apps/login/.env
+RUN pnpm install --frozen-lockfile
+# Gates: nothing is built, and so nothing is published, unless lint, the login unit suite and the theme
+# tests pass. The unit suite needs the generated proto code and the built client.
+RUN pnpm nx run-many --target generate --projects @zitadel/proto @zitadel/client && \
+    pnpm nx run @zitadel/client:build
+RUN pnpm --filter @zitadel/login lint-check-next
+RUN pnpm --filter @zitadel/login test-unit
+RUN pnpm --filter @zitadel/login test-themes
+ENV NEXT_PUBLIC_BASE_PATH=/ui/v2/themed \
+    NX_SKIP_NX_CACHE=true
+RUN pnpm nx run @zitadel/login:build --skip-nx-cache
+# Every client id in src/themes/apps.ts must be in the compiled output, or a stale cache built the image.
+RUN node apps/login/checks/app-mapping.mjs
+
+FROM node:24-alpine
+ARG REVISION
+LABEL org.opencontainers.image.source="https://github.com/fnlogic-org/zitadel-custom-login" \
+      org.opencontainers.image.revision="${REVISION}"
+WORKDIR /app
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 nextjs
+# If /.env-file/.env is mounted into the container, its variables are made available to the server before it starts up.
+RUN mkdir -p /.env-file && touch /.env-file/.env && chown -R nextjs:nodejs /.env-file
+
+COPY --from=build --chown=nextjs:nodejs /src/apps/login/.next/standalone ./
+# The server runs with cwd /app/apps/login and serves public/ from there; the build script only
+# copies it to /app/public, which leaves /themes/<name>/theme.css and the fonts as 404s.
+COPY --from=build --chown=nextjs:nodejs /src/apps/login/public ./apps/login/public
+
+USER nextjs
+ENV HOSTNAME="::" \
+    PORT="3000" \
+    NODE_ENV="production" \
+    NODE_OPTIONS="--use-openssl-ca --require /app/load-ssl-cert-dir.cjs" \
+    SSL_CERT_FILE="/etc/ssl/certs/ca-certificates.crt" \
+    ZITADEL_TLS_ENABLED="false" \
+    OTEL_SERVICE_NAME="zitadel-login" \
+    OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf"
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD ["/usr/local/bin/node", "/app/healthcheck.mjs", "/ui/v2/themed/ready"]
+ENTRYPOINT ["/app/entrypoint.sh", "node", "apps/login/server.js"]

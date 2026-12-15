@@ -1,7 +1,8 @@
 {
   "common": {
     "back": "Back",
-    "title": "Login with Zitadel"
+    "title": "Login with Zitadel",
+    "useDifferentAccount": "Use a different account"
   },
   "accounts": {
     "title": "Accounts",

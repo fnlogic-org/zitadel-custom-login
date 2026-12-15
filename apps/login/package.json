@@ -12,6 +12,7 @@
     "lint-check-prettier": "prettier --check .",
     "lint-fix": "prettier --write .",
     "test-unit": "vitest --run",
+    "test-themes": "vitest --run src/themes",
     "test-dockerized": "vitest --run --config vitest.config.dockerized.ts",
     "lint-staged": "lint-staged",
     "clean": "rm -rf node_modules .next"

@@ -26,6 +26,8 @@ export interface SignInWithIDPProps {
   /** Forwarded to the IdP as login_hint so the user does not have to type the identifier again. */
   loginHint?: string;
   showLabel?: boolean;
+  /** Label only the Google provider button from the `idp.signInWithGoogle` copy key instead of the IdP name from ZITADEL; every other provider keeps its configured name. */
+  labelsFromCopy?: boolean;
 }
 
 export function SignInWithIdp({
@@ -36,6 +38,7 @@ export function SignInWithIdp({
   postErrorRedirectUrl,
   loginHint,
   showLabel = true,
+  labelsFromCopy,
 }: Readonly<SignInWithIDPProps>) {
   const [state, action, _isPending] = useActionState(redirectToIdp, {});
 
@@ -59,6 +62,8 @@ export function SignInWithIdp({
     };
 
     const Component = components[type];
+    // Only the Google button takes its label from copy; every other provider keeps its configured name.
+    const useCopyLabel = labelsFromCopy === true && type === IdentityProviderType.GOOGLE;
     return Component ? (
       <form action={action} className="flex" key={`idp-${index}`}>
         <input type="hidden" name="id" value={id} />
@@ -68,7 +73,7 @@ export function SignInWithIdp({
         {sessionId && <input type="hidden" name="sessionId" value={sessionId} />}
         {postErrorRedirectUrl && <input type="hidden" name="postErrorRedirectUrl" value={postErrorRedirectUrl} />}
         {loginHint && <input type="hidden" name="loginHint" value={loginHint} />}
-        <Component key={id} name={name} />
+        <Component key={id} name={useCopyLabel ? undefined : name} />
       </form>
     ) : null;
   };

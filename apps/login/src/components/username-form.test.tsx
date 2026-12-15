@@ -23,4 +23,49 @@ describe("UsernameForm", () => {
     );
     expect(getByTestId("username-text-input")).toHaveFocus();
   });
+
+  const follows = (a: HTMLElement, b: HTMLElement) =>
+    (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+  test("keeps the stock order by default: registration inside the form, IdP block after it", () => {
+    const { getByTestId } = render(
+      <UsernameForm loginName="" requestId={undefined} loginSettings={undefined} submit={false} allowRegister={true}>
+        <div data-testid="idp-block" />
+      </UsernameForm>,
+    );
+
+    const input = getByTestId("username-text-input");
+    const register = getByTestId("register-button");
+    const submit = getByTestId("submit-button");
+    const idp = getByTestId("idp-block");
+
+    expect(follows(input, register)).toBe(true);
+    expect(follows(register, submit)).toBe(true);
+    expect(follows(submit, idp)).toBe(true);
+    expect(getByTestId("back-button")).toBeInTheDocument();
+  });
+
+  test("places registration after the IdP block in DOM order when placeRegistrationAfterIdp is set", () => {
+    const { getByTestId } = render(
+      <UsernameForm
+        loginName=""
+        requestId={undefined}
+        loginSettings={undefined}
+        submit={false}
+        allowRegister={true}
+        placeRegistrationAfterIdp={true}
+      >
+        <div data-testid="idp-block" />
+      </UsernameForm>,
+    );
+
+    const input = getByTestId("username-text-input");
+    const submit = getByTestId("submit-button");
+    const idp = getByTestId("idp-block");
+    const register = getByTestId("register-button");
+
+    expect(follows(input, submit)).toBe(true);
+    expect(follows(submit, idp)).toBe(true);
+    expect(follows(idp, register)).toBe(true);
+  });
 });

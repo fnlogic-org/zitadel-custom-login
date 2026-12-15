@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import js from "@eslint/js";
 import nextPlugin from "@next/eslint-plugin-next";
 import tsPlugin from "@typescript-eslint/eslint-plugin";
@@ -156,5 +158,81 @@ export default [
       "no-console": "off",
     },
   },
+  // Theme lint zones: themes cannot import sign-in logic or other themes; outside code reaches themes only via registry.ts
+  (() => {
+    const themesDir = path.resolve(import.meta.dirname, "src/themes");
+    const themeNames = fs
+      .readdirSync(themesDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith("__"))
+      .map((entry) => entry.name);
+    const actionComponents = [
+      "./src/components/change-password-form.tsx",
+      "./src/components/choose-second-factor-to-setup.tsx",
+      "./src/components/consent.tsx",
+      "./src/components/device-code-form.tsx",
+      "./src/components/idp-process-handler.tsx",
+      "./src/components/language-switcher.tsx",
+      "./src/components/ldap-username-password-form.tsx",
+      "./src/components/login-otp.tsx",
+      "./src/components/login-passkey.tsx",
+      "./src/components/otp-add-form.tsx",
+      "./src/components/password-form.tsx",
+      "./src/components/register-form-idp-incomplete.tsx",
+      "./src/components/register-form.tsx",
+      "./src/components/register-passkey.tsx",
+      "./src/components/register-u2f.tsx",
+      "./src/components/session-clear-item.tsx",
+      "./src/components/session-item.tsx",
+      "./src/components/sessions-clear-list.tsx",
+      "./src/components/set-password-form.tsx",
+      "./src/components/set-register-password-form.tsx",
+      "./src/components/sign-in-with-idp.tsx",
+      "./src/components/totp-register.tsx",
+      "./src/components/username-form.tsx",
+      "./src/components/verify-form.tsx",
+    ];
+    const srcEntries = fs
+      .readdirSync(path.resolve(import.meta.dirname, "src"), { withFileTypes: true })
+      .filter((entry) => entry.name !== "themes")
+      .map((entry) => `./src/${entry.name}`);
+
+    return {
+      files: ["src/**/*.{ts,tsx}"],
+      ignores: ["**/*.test.{ts,tsx}"],
+      rules: {
+        "import/no-restricted-paths": [
+          "error",
+          {
+            zones: [
+              {
+                target: "./src/themes/*/**",
+                from: [
+                  "./src/app",
+                  "./src/lib/server",
+                  "./src/lib/actions",
+                  "./src/i18n",
+                  "./src/proxy.ts",
+                  ...actionComponents,
+                ],
+              },
+              ...themeNames.map((name) => ({
+                target: `./src/themes/${name}`,
+                from: "./src/themes",
+                except: [`./${name}`, "./contract.ts"],
+              })),
+              ...themeNames.map((name) => ({
+                target: `./src/themes/!(${name})/**`,
+                from: `./src/themes/${name}`,
+              })),
+              ...themeNames.map((name) => ({
+                target: srcEntries,
+                from: `./src/themes/${name}`,
+              })),
+            ],
+          },
+        ],
+      },
+    };
+  })(),
   prettierConfig,
 ];

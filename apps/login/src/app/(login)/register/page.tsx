@@ -12,6 +12,7 @@ import {
   getLoginSettings,
   getPasswordComplexitySettings,
 } from "@/lib/server/zitadel";
+import { getRequestTheme } from "@/themes/request";
 import { Organization } from "@zitadel/proto/zitadel/org/v2/org_pb";
 import { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -41,6 +42,8 @@ export default async function Page(props: { searchParams: Promise<Record<string 
   const passwordComplexitySettings = await getPasswordComplexitySettings({ serviceConfig, organization });
 
   const branding = await getBrandingSettings({ serviceConfig, organization });
+
+  const { theme } = await getRequestTheme();
 
   const loginSettings = await getLoginSettings({ serviceConfig, organization });
 
@@ -119,6 +122,7 @@ export default async function Page(props: { searchParams: Promise<Record<string 
               identityProviders={identityProviders}
               requestId={requestId}
               organization={organization}
+              labelsFromCopy={theme.idpLabelsFromCopy === true}
             ></SignInWithIdp>
           </>
         )}

@@ -4,6 +4,7 @@ import { Translated } from "@/components/translated";
 import { UsernameForm } from "@/components/username-form";
 import { getServiceConfig } from "@/lib/server/service-url";
 import { getActiveIdentityProviders, getBrandingSettings, getDefaultOrg, getLoginSettings } from "@/lib/server/zitadel";
+import { getRequestTheme } from "@/themes/request";
 import { Organization } from "@zitadel/proto/zitadel/org/v2/org_pb";
 import { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -50,6 +51,24 @@ export default async function Page(props: { searchParams: Promise<Record<string 
 
   const branding = await getBrandingSettings({ serviceConfig, organization: organization ?? defaultOrganization });
 
+  const { theme } = await getRequestTheme();
+  const placeRegistrationAfterIdp = theme.placeRegistrationAfterIdp === true;
+  const idpLabelsFromCopy = theme.idpLabelsFromCopy === true;
+
+  const idpBlock = loginSettings?.allowExternalIdp && !!identityProviders?.length && (
+    <div className="w-full pt-6 pb-4">
+      <SignInWithIdp
+        identityProviders={identityProviders}
+        requestId={requestId}
+        organization={organization}
+        postErrorRedirectUrl="/loginname"
+        loginHint={idpLoginHint}
+        labelsFromCopy={idpLabelsFromCopy}
+        showLabel={loginSettings?.allowLocalAuthentication}
+      ></SignInWithIdp>
+    </div>
+  );
+
   return (
     <DynamicTheme branding={branding}>
       <div className="flex flex-col space-y-4">
@@ -61,8 +80,8 @@ export default async function Page(props: { searchParams: Promise<Record<string 
         </p>
       </div>
 
-      <div className="w-full">
-        {loginSettings?.allowLocalAuthentication && (
+      <div className="w-full" data-entry={searchParams?.from === "accounts" ? "accounts" : "first"}>
+        {loginSettings?.allowLocalAuthentication ? (
           <UsernameForm
             loginName={loginName}
             requestId={requestId}
@@ -73,20 +92,12 @@ export default async function Page(props: { searchParams: Promise<Record<string 
             hideSuffix={branding?.hideLoginNameSuffix}
             submit={submit}
             allowRegister={!!loginSettings?.allowRegister}
-          ></UsernameForm>
-        )}
-
-        {loginSettings?.allowExternalIdp && !!identityProviders?.length && (
-          <div className="w-full pt-6 pb-4">
-            <SignInWithIdp
-              identityProviders={identityProviders}
-              requestId={requestId}
-              organization={organization}
-              postErrorRedirectUrl="/loginname"
-              loginHint={idpLoginHint}
-              showLabel={loginSettings?.allowLocalAuthentication}
-            ></SignInWithIdp>
-          </div>
+            placeRegistrationAfterIdp={placeRegistrationAfterIdp}
+          >
+            {idpBlock}
+          </UsernameForm>
+        ) : (
+          idpBlock
         )}
       </div>
     </DynamicTheme>

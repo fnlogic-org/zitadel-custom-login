@@ -1,13 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Button, ButtonVariants } from "./button";
+import { Button, ButtonVariants, type ButtonProps } from "./button";
 import { Translated } from "./translated";
 
-export function BackButton() {
+export function BackButton(props: ButtonProps) {
   const router = useRouter();
   return (
-    <Button onClick={() => router.back()} type="button" variant={ButtonVariants.Secondary}>
+    <Button {...props} type="button" variant={ButtonVariants.Secondary} onClick={() => router.back()}>
       <Translated i18nKey="back" namespace="common" />
     </Button>
   );

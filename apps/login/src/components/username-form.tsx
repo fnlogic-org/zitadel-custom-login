@@ -5,7 +5,7 @@ import { handleServerActionResponse } from "@/lib/client-utils";
 import { LoginSettings } from "@zitadel/proto/zitadel/settings/v2/login_settings_pb";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { Alert } from "./alert";
 import { AutoSubmitForm } from "./auto-submit-form";
@@ -29,6 +29,10 @@ type Props = {
   hideSuffix?: boolean;
   submit: boolean;
   allowRegister: boolean;
+  /** Rendered after the form (the IdP block), or after the registration action when placeRegistrationAfterIdp is set. */
+  children?: ReactNode;
+  /** Place the registration action after the children (IdP block) instead of inside the form. Default keeps it in the form. */
+  placeRegistrationAfterIdp?: boolean;
 };
 
 export function UsernameForm({
@@ -41,6 +45,8 @@ export function UsernameForm({
   loginSettings,
   submit,
   allowRegister,
+  children,
+  placeRegistrationAfterIdp,
 }: Props) {
   const { register, handleSubmit, formState } = useForm<Inputs>({
     mode: "onChange",
@@ -88,6 +94,28 @@ export function UsernameForm({
     }
   }, [submit, loginName, organization, submitLoginName]);
 
+  const registerButton = allowRegister ? (
+    <button
+      className="hover:text-primary-light-500 dark:hover:text-primary-dark-500 text-sm transition-all"
+      onClick={() => {
+        const registerParams = new URLSearchParams();
+        if (organization) {
+          registerParams.append("organization", organization);
+        }
+        if (requestId) {
+          registerParams.append("requestId", requestId);
+        }
+
+        router.push("/register?" + registerParams);
+      }}
+      type="button"
+      disabled={loading}
+      data-testid="register-button"
+    >
+      <Translated i18nKey="register" namespace="loginname" />
+    </button>
+  ) : null;
+
   let inputLabel = t("labels.loginname");
   if (loginSettings?.disableLoginWithEmail && loginSettings?.disableLoginWithPhone) {
     inputLabel = t("labels.username");
@@ -114,27 +142,7 @@ export function UsernameForm({
             data-testid="username-text-input"
             suffix={hideSuffix ? undefined : suffix}
           />
-          {allowRegister && (
-            <button
-              className="hover:text-primary-light-500 dark:hover:text-primary-dark-500 text-sm transition-all"
-              onClick={() => {
-                const registerParams = new URLSearchParams();
-                if (organization) {
-                  registerParams.append("organization", organization);
-                }
-                if (requestId) {
-                  registerParams.append("requestId", requestId);
-                }
-
-                router.push("/register?" + registerParams);
-              }}
-              type="button"
-              disabled={loading}
-              data-testid="register-button"
-            >
-              <Translated i18nKey="register" namespace="loginname" />
-            </button>
-          )}
+          {!placeRegistrationAfterIdp && registerButton}
         </div>
 
         {error && (
@@ -158,6 +166,8 @@ export function UsernameForm({
           </Button>
         </div>
       </form>
+      {children}
+      {placeRegistrationAfterIdp && registerButton}
     </>
   );
 }
