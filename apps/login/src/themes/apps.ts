@@ -46,24 +46,24 @@ export const HIGHRANK_TOKENS: Tokens = {
 };
 
 const apps: Record<string, Omit<AppEntry, "key">> = {
-  "deed-tools-web": { theme: "zitadel", registration: false, label: "Deed Tools", siteUrl: "https://deed-tools.fnroot.com" },
+  "deed-tools-web": { theme: "zitadel", registration: false, label: "Deed Tools", siteUrl: "https://deed-tools.thanuassociates.in" },
   "deed-tools-local": {
     theme: "zitadel",
     registration: false,
     label: "Deed Tools",
-    siteUrl: "https://deed-tools.fnroot.com",
+    siteUrl: "https://deed-tools.thanuassociates.in",
   },
   "attendance-thanu-web": {
     theme: "zitadel",
     registration: false,
     label: "Thanu Attendance",
-    siteUrl: "https://attendance-thanu.fnroot.com",
+    siteUrl: "https://attendance-thanu.thanuassociates.in",
   },
   "attendance-thanu-local": {
     theme: "zitadel",
     registration: false,
     label: "Thanu Attendance",
-    siteUrl: "https://attendance-thanu.fnroot.com",
+    siteUrl: "https://attendance-thanu.thanuassociates.in",
   },
   "gst-web": { theme: "zitadel", registration: false, label: "GST", siteUrl: "https://gst.thanuassociates.in" },
   "itr360-web": { theme: "zitadel", registration: false, label: "ITR360", siteUrl: "https://itr.thanuassociates.in" },
