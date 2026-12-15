@@ -1,31 +1,30 @@
 import { DynamicTheme } from "@/components/dynamic-theme";
 import { SetRegisterPasswordForm } from "@/components/set-register-password-form";
 import { Translated } from "@/components/translated";
+import { registrationForRequest } from "@/lib/server/registration";
 import { getServiceConfig } from "@/lib/server/service-url";
 import {
   getBrandingSettings,
-  getDefaultOrg,
   getLegalAndSupportSettings,
   getLoginSettings,
   getPasswordComplexitySettings,
 } from "@/lib/server/zitadel";
-import { Organization } from "@zitadel/proto/zitadel/org/v2/org_pb";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 
 export default async function Page(props: { searchParams: Promise<Record<string | number | symbol, string | undefined>> }) {
   const searchParams = await props.searchParams;
 
-  let { firstname, lastname, email, organization, requestId } = searchParams;
+  const { firstname, lastname, email, requestId } = searchParams;
 
   const _headers = await headers();
   const { serviceConfig } = getServiceConfig(_headers);
 
-  if (!organization) {
-    const org: Organization | null = await getDefaultOrg({ serviceConfig });
-    if (org) {
-      organization = org.id;
-    }
+  const registration = await registrationForRequest(serviceConfig, requestId);
+  if (!registration) {
+    redirect(requestId ? "/loginname?" + new URLSearchParams({ requestId }) : "/loginname");
   }
+  const { organization } = registration;
 
   const missingData = !firstname || !lastname || !email || !organization;
 

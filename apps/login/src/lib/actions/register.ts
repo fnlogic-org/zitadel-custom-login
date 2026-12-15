@@ -4,6 +4,7 @@ import { completeFlowOrGetUrl } from "@/lib/actions/flow";
 import { getBindingIdCookie } from "@/lib/server/fingerprint";
 import { isIdpFlowProofValid } from "@/lib/server/idp-flow-proof";
 import { createLogger } from "@/lib/server/logger";
+import { registrationForRequest } from "@/lib/server/registration";
 import { getServiceConfig } from "@/lib/server/service-url";
 import { createSessionAndUpdateCookie, createSessionForIdpAndUpdateCookie } from "@/lib/server/session-cookie";
 import { setUserVerificationCheckCookie } from "@/lib/server/verification-check";
@@ -74,7 +75,10 @@ export async function registerUser(
   const _headers = await headers();
   const { serviceConfig } = getServiceConfig(_headers);
 
-  const loginSettings = await getLoginSettings({ serviceConfig, organization: command.organization });
+  const registration = await registrationForRequest(serviceConfig, command.requestId);
+  if (!registration) return { error: t("errors.registerNotAllowed") };
+
+  const loginSettings = await getLoginSettings({ serviceConfig, organization: registration.organization });
 
   if (!loginSettings) {
     return { error: t("errors.couldNotGetLoginSettings") };
@@ -94,13 +98,13 @@ export async function registerUser(
     firstName: command.firstName,
     lastName: command.lastName,
     password: command.password ? command.password : undefined,
-    organization: command.organization,
+    organization: registration.organization,
   }).catch((error) => {
     logger.error("Failed to create user", { error });
     return null;
   });
 
-  if (!addResponse) {
+  if (!addResponse || !(await registration.grantUser(addResponse.userId))) {
     return { error: t("errors.couldNotCreateUser") };
   }
 
@@ -133,6 +137,12 @@ export async function registerUser(
   }
 
   if (!command.password) {
+    const userResponse = await getUserByID({ serviceConfig, userId: addResponse.userId });
+    if (!userResponse?.user) return { error: t("errors.userNotFound") };
+    const human = userResponse.user.type.case === "human" ? userResponse.user.type.value : undefined;
+    const verification = await checkEmailVerification(session, human, registration.organization, command.requestId);
+    if (verification?.redirect) return verification;
+
     const params = new URLSearchParams({
       loginName: session.factors.user.loginName,
       organization: session.factors.user.organizationId,
@@ -214,7 +224,10 @@ export async function registerUserAndLinkToIDP(
   const _headers = await headers();
   const { serviceConfig } = getServiceConfig(_headers);
 
-  const loginSettings = await getLoginSettings({ serviceConfig, organization: command.organization });
+  const registration = await registrationForRequest(serviceConfig, command.requestId);
+  if (!registration) return { error: t("errors.registerNotAllowed") };
+
+  const loginSettings = await getLoginSettings({ serviceConfig, organization: registration.organization });
 
   if (!loginSettings) {
     return { error: t("errors.couldNotGetLoginSettings") };
@@ -253,8 +266,12 @@ export async function registerUserAndLinkToIDP(
     email: command.email,
     firstName: command.firstName,
     lastName: command.lastName,
-    organization: command.organization,
+    organization: registration.organization,
   });
+
+  if (!(await registration.grantUser(addUserResponse.userId))) {
+    return { error: t("errors.couldNotCreateUser") };
+  }
 
   const idpLink = await addIDPLink({
     serviceConfig,
@@ -281,23 +298,11 @@ export async function registerUserAndLinkToIDP(
     return { error: t("errors.couldNotCreateSession") };
   }
 
-  // const userResponse = await getUserByID({
-  //   serviceConfig.baseUrl,
-  //   userId: session?.factors?.user?.id,
-  // });
-
-  // if (!userResponse.user) {
-  //   return { error: "User not found in the system" };
-  // }
-
-  // const humanUser = userResponse.user.type.case === "human" ? userResponse.user.type.value : undefined;
-
-  // check to see if user was verified
-  // const emailVerificationCheck = checkEmailVerification(session, humanUser, command.organization, command.requestId);
-
-  // if (emailVerificationCheck?.redirect) {
-  //   return emailVerificationCheck;
-  // }
+  const userResponse = await getUserByID({ serviceConfig, userId: addUserResponse.userId });
+  if (!userResponse?.user) return { error: t("errors.userNotFound") };
+  const human = userResponse.user.type.case === "human" ? userResponse.user.type.value : undefined;
+  const verification = await checkEmailVerification(session, human, registration.organization, command.requestId);
+  if (verification?.redirect) return verification;
 
   // check if user has MFA methods
   let authMethods;

@@ -75,7 +75,8 @@ describe("copy overrides", () => {
     };
     const app: AppEntry = {
       key: "demo",
-      clientId: "client-1",
+      registration: false,
+      siteUrl: "https://example.com",
       theme: "zitadel",
       label: "Demo",
       copy: {
@@ -105,7 +106,8 @@ describe("copy overrides", () => {
     };
     const app: AppEntry = {
       key: "demo",
-      clientId: "client-1",
+      registration: false,
+      siteUrl: "https://example.com",
       theme: "zitadel",
       label: "Demo",
       copy: { en: { common: { back: "App EN Back" } } },
@@ -227,7 +229,8 @@ describe("copy overrides", () => {
     const highrank = await loadTheme("highrank");
     const app: AppEntry = {
       key: "demo",
-      clientId: "client-1",
+      registration: false,
+      siteUrl: "https://example.com",
       theme: "highrank",
       label: "Demo",
       copy: { en: { loginname: { title: "App title" } } },
@@ -275,7 +278,8 @@ describe("copy overrides", () => {
     };
     const app: AppEntry = {
       key: "demo",
-      clientId: "client-1",
+      registration: false,
+      siteUrl: "https://example.com",
       theme: "zitadel",
       label: "Demo",
       copy: {

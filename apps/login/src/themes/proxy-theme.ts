@@ -1,6 +1,6 @@
 import type { NextRequest, NextResponse } from "next/server";
 import { DEFAULT_THEME } from "./registry";
-import { resolveLoginTheme, type ClientIdLookup, type ResolvedTheme } from "./resolve";
+import { resolveLoginTheme, type AppNameLookup, type ResolvedTheme } from "./resolve";
 
 // Defined here, not in request.ts: that module is server-only and the proxy must not import it.
 export const LOGIN_APP_HEADER = "x-login-app";
@@ -14,7 +14,7 @@ const COOKIE_MAX_AGE_SECONDS = 14_400;
 export async function applyLoginTheme(
   request: NextRequest,
   requestHeaders: Headers,
-  lookupClientId: ClientIdLookup,
+  lookupAppName: AppNameLookup,
 ): Promise<(response: NextResponse) => void> {
   for (const name of Array.from(requestHeaders.keys())) {
     if (name.toLowerCase().startsWith("x-login-")) requestHeaders.delete(name);
@@ -28,7 +28,7 @@ export async function applyLoginTheme(
     resolved = await resolveLoginTheme({
       requestId: request.nextUrl.searchParams.get("requestId"),
       cookieAppKey: request.cookies.get(LOGIN_APP_COOKIE)?.value ?? null,
-      lookupClientId,
+      lookupAppName,
     });
   } catch {
     // Keep the stock theme.

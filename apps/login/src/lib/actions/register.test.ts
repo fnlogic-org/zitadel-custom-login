@@ -1,6 +1,10 @@
 import { registerUserAndLinkToIDP } from "@/lib/actions/register";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
+vi.mock("@/lib/server/registration", () => ({
+  registrationForRequest: vi.fn(async () => ({ organization: "org-1", grantUser: async () => true })),
+}));
+
 vi.mock("@/lib/server/zitadel", () => ({
   addHumanUser: vi.fn(),
   addIDPLink: vi.fn(),

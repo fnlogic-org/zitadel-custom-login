@@ -13,7 +13,12 @@ import { SessionService } from "@zitadel/proto/zitadel/session/v2/session_servic
 import { SettingsService } from "@zitadel/proto/zitadel/settings/v2/settings_service_pb";
 import { UserService } from "@zitadel/proto/zitadel/user/v2/user_service_pb";
 
+import { ApplicationService } from "@zitadel/proto/zitadel/application/v2/application_service_pb";
+import { ProjectService } from "@zitadel/proto/zitadel/project/v2beta/project_service_pb";
+
 type ServiceClass =
+  | typeof ApplicationService
+  | typeof ProjectService
   | typeof IdentityProviderService
   | typeof UserService
   | typeof OrganizationService

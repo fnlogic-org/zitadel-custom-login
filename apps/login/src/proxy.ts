@@ -3,15 +3,14 @@ import { applyCustomHeaders } from "@/lib/server/custom-headers";
 import { createLogger } from "@/lib/server/logger";
 import { getServiceConfig } from "@/lib/server/service-url";
 import { NextRequest, NextResponse } from "next/server";
+import { lookupApp } from "./lib/server/login-app";
 import { getIframeOrigins } from "./lib/server/security-settings";
-import { getAuthRequest } from "./lib/server/zitadel";
 import { applyLoginTheme } from "./themes/proxy-theme";
-import { createClientIdCache } from "./themes/resolve";
+import { createAppNameCache } from "./themes/resolve";
 
 const logger = createLogger("middleware");
-const cachedLookup = createClientIdCache<ReturnType<typeof getServiceConfig>["serviceConfig"]>(
-  (authRequestId, sc, signal) =>
-    getAuthRequest({ serviceConfig: sc!, authRequestId, signal }).then((r) => r.authRequest?.clientId),
+const cachedLookup = createAppNameCache<ReturnType<typeof getServiceConfig>["serviceConfig"]>(
+  (authRequestId, sc, signal) => lookupApp(sc!, authRequestId, signal).then((app) => app?.name),
   { scopeOf: (sc) => sc?.instanceHost ?? "" },
 );
 
@@ -29,7 +28,7 @@ export async function proxy(request: NextRequest) {
     requestHeaders.set("x-zitadel-i18n-organization", organization);
   }
 
-  // Internal infrastructure routes — skip middleware entirely.
+  // Internal infrastructure routes â€” skip middleware entirely.
   // /healthy and /ready are Kubernetes/Docker health probes that must respond
   // without depending on a ZITADEL backend.
   const skipPaths = ["/healthy", "/ready"];

@@ -13,6 +13,7 @@ services:
       ZITADEL_SESSION_COOKIE_SECRET: ${ZITADEL_SESSION_COOKIE_SECRET:?must equal the Zitadel stack's}
       CUSTOM_REQUEST_HEADERS: "host: ${ZITADEL_EXTERNALDOMAIN:?ZITADEL_EXTERNALDOMAIN must be set}"
       NODE_ENV: production
+      LOGIN_REGISTRATION_HIGHRANK_WEB_TOKEN: ${LOGIN_REGISTRATION_HIGHRANK_WEB_TOKEN:-}
       EMAIL_VERIFICATION: "true"
     volumes:
       - zitadel_bootstrap:/zitadel/bootstrap:ro

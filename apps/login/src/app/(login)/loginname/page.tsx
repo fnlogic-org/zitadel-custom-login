@@ -51,7 +51,7 @@ export default async function Page(props: { searchParams: Promise<Record<string 
 
   const branding = await getBrandingSettings({ serviceConfig, organization: organization ?? defaultOrganization });
 
-  const { theme } = await getRequestTheme();
+  const { theme, app } = await getRequestTheme();
   const placeRegistrationAfterIdp = theme.placeRegistrationAfterIdp === true;
   const idpLabelsFromCopy = theme.idpLabelsFromCopy === true;
 
@@ -91,7 +91,7 @@ export default async function Page(props: { searchParams: Promise<Record<string 
             suffix={orgDomain}
             hideSuffix={branding?.hideLoginNameSuffix}
             submit={submit}
-            allowRegister={!!loginSettings?.allowRegister}
+            allowRegister={app?.registration === true && !!requestId}
             placeRegistrationAfterIdp={placeRegistrationAfterIdp}
           >
             {idpBlock}

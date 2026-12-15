@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { describe, expect, test, vi } from "vitest";
 
-const entry = vi.hoisted(() => ({ key: "demo", clientId: "client-1", theme: "zitadel" as const, label: "Demo" }));
+const entry = vi.hoisted(() => ({ key: "demo", appName: "demo", theme: "zitadel" as const, label: "Demo" }));
 
 vi.mock("./apps", () => ({
   appEntries: [entry],
-  findAppByClientId: (id: string) => (id === entry.clientId ? entry : undefined),
   findAppByKey: (key: string) => (key === entry.key ? entry : undefined),
 }));
 
 import { applyLoginTheme, LOGIN_APP_COOKIE } from "./proxy-theme";
 
-const lookup = async () => "client-1";
+const lookup = async () => "demo";
 
 function req(url: string, headers: Record<string, string> = {}) {
   return new NextRequest(url, { headers });

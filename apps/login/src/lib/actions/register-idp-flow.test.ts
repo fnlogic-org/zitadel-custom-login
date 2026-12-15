@@ -2,6 +2,10 @@ import { registerUserAndLinkToIDP } from "@/lib/actions/register";
 import { createIdpFlowProof } from "@/lib/server/idp-flow-proof";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+vi.mock("@/lib/server/registration", () => ({
+  registrationForRequest: vi.fn(async () => ({ organization: "org-1", grantUser: async () => true })),
+}));
+
 vi.mock("next/headers", () => ({
   headers: vi.fn(),
 }));
@@ -65,7 +69,7 @@ describe("registerUserAndLinkToIDP", () => {
 
     const { headers } = await import("next/headers");
     const { getServiceConfig } = await import("@/lib/server/service-url");
-    const { addHumanUser, addIDPLink, getLoginSettings, listAuthenticationMethodTypes } =
+    const { addHumanUser, addIDPLink, getLoginSettings, getUserByID, listAuthenticationMethodTypes } =
       await import("@/lib/server/zitadel");
     const { createSessionForIdpAndUpdateCookie } = await import("@/lib/server/session-cookie");
     const { completeFlowOrGetUrl } = await import("@/lib/actions/flow");
@@ -75,6 +79,9 @@ describe("registerUserAndLinkToIDP", () => {
     vi.mocked(getServiceConfig).mockReturnValue({ serviceConfig: { baseUrl: "https://api.example.com" } } as any);
     vi.mocked(getLoginSettings).mockResolvedValue({ allowRegister: true } as any);
     vi.mocked(addHumanUser).mockResolvedValue({ userId: "user123" } as any);
+    vi.mocked(getUserByID).mockResolvedValue({
+      user: { type: { case: "human", value: { email: { isVerified: true } } } },
+    } as any);
     vi.mocked(addIDPLink).mockResolvedValue({} as any);
     vi.mocked(createSessionForIdpAndUpdateCookie).mockResolvedValue({
       id: "session123",

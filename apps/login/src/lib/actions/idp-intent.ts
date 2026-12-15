@@ -9,14 +9,13 @@ import { validateIDPLinkingPermissions } from "@/lib/server/idp-linking";
 import { createNewSessionFromIdpIntent } from "@/lib/server/idp-session";
 import { syncInstanceRolesFromIdpIntent } from "@/lib/server/instance-roles";
 import { createLogger } from "@/lib/server/logger";
+import { registrationForRequest } from "@/lib/server/registration";
 import { getServiceConfig } from "@/lib/server/service-url";
 import {
   addIDPLink,
   createUser,
-  getDefaultOrg,
   getIDPByID,
   getLoginSettings,
-  getOrgsByDomain,
   getSession,
   getUserByID,
   listUsers,
@@ -38,8 +37,6 @@ import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
 
 const logger = createLogger("idp-intent");
-
-const ORG_SUFFIX_REGEX = /(?<=@)(.+)/;
 
 type IDPIntentResult = Awaited<ReturnType<typeof retrieveIDPIntent>>;
 
@@ -188,37 +185,6 @@ function buildUpdateUserRequest(intent: IDPIntentResult, userId: string): Update
   return undefined;
 }
 
-async function resolveOrganizationForUser({
-  organization,
-  createUserData,
-  serviceConfig,
-}: {
-  organization?: string;
-  createUserData?: ResolvedCreateUser;
-  serviceConfig: ServiceConfig;
-}): Promise<string | undefined> {
-  if (organization) return organization;
-
-  if (createUserData?.username && ORG_SUFFIX_REGEX.test(createUserData.username)) {
-    const matched = ORG_SUFFIX_REGEX.exec(createUserData.username);
-    const suffix = matched?.[1] ?? "";
-
-    const orgs = await getOrgsByDomain({ serviceConfig, domain: suffix });
-    const orgToCheckForDiscovery = orgs.result && orgs.result.length === 1 ? orgs.result[0].id : undefined;
-
-    if (orgToCheckForDiscovery) {
-      const orgLoginSettings = await getLoginSettings({ serviceConfig, organization: orgToCheckForDiscovery });
-      if (orgLoginSettings?.allowDomainDiscovery) {
-        return orgToCheckForDiscovery;
-      }
-    }
-  }
-
-  // Fallback to default organization if no org was resolved through discovery
-  const defaultOrg = await getDefaultOrg({ serviceConfig });
-  return defaultOrg?.id;
-}
-
 type IDPConfig = Awaited<ReturnType<typeof getIDPByID>>;
 
 interface IDPHandlerContext {
@@ -278,8 +244,8 @@ async function resolveUserIdFromSession({
     }
 
     // Explicit linking must be authorized the same way credential enrollment is. An
-    // "identify-only" session — produced by only submitting a login name, with no verified
-    // primary factor (password / passkey / IDP intent) — must NOT be trusted on its own:
+    // "identify-only" session â€” produced by only submitting a login name, with no verified
+    // primary factor (password / passkey / IDP intent) â€” must NOT be trusted on its own:
     // otherwise an unauthenticated attacker who merely knows a victim's login name could bind
     // their own external identity to the victim's account (account takeover). The flowFingerprint
     // checked at the entry of processIDPCallback only proves the link request originated from
@@ -592,20 +558,14 @@ async function handleAutoCreation(ctx: IDPHandlerContext): Promise<IDPHandlerRes
   const { options, intent, serviceConfig, buildRedirectParams, t } = ctx;
   const { idpInformation } = intent;
   const createUserData = resolveCreateUser(intent);
-  const { organization, provider } = ctx.params;
+  const { provider } = ctx.params;
 
   if (options?.isAutoCreation && createUserData) {
-    const orgToRegisterOn = await resolveOrganizationForUser({
-      organization,
-      createUserData,
-      serviceConfig,
-    });
-
-    if (!orgToRegisterOn) {
-      logger.error("Could not determine organization for auto-creation (no default org available)");
-      const params = buildRedirectParams();
-      return { redirect: `/idp/${provider}/failure?${params}&error=no_organization_context` };
-    }
+    const registration = await registrationForRequest(serviceConfig, ctx.params.requestId);
+    if (!registration) return { error: t("errors.sessionCreationFailed") };
+    const orgToRegisterOn = registration.organization;
+    const settings = await getLoginSettings({ serviceConfig, organization: orgToRegisterOn });
+    if (!settings?.allowRegister) return { error: t("errors.sessionCreationFailed") };
 
     // Check if required profile fields are present
     if (!createUserData.profile?.givenName || !createUserData.profile?.familyName) {
@@ -643,6 +603,7 @@ async function handleAutoCreation(ctx: IDPHandlerContext): Promise<IDPHandlerRes
 
     try {
       const newUser = await createUser({ serviceConfig, request: createUserRequest });
+      if (!(await registration.grantUser(newUser.id))) return { error: t("errors.sessionCreationFailed") };
       logger.info("User auto-created successfully, creating session");
 
       // Synchronize instance member roles for ZITADEL IdPs with instanceRolesInfo
@@ -657,7 +618,7 @@ async function handleAutoCreation(ctx: IDPHandlerContext): Promise<IDPHandlerRes
           idpIntentToken: ctx.params.token,
         },
         requestId: ctx.params.requestId,
-        organization: ctx.params.organization,
+        organization: orgToRegisterOn,
       });
 
       if ("error" in sessionResult && sessionResult.error) {
@@ -693,14 +654,11 @@ async function handleManualCreation(ctx: IDPHandlerContext): Promise<IDPHandlerR
   const { options, intent, serviceConfig, buildRedirectParams } = ctx;
   const { idpInformation } = intent;
   const createUserData = resolveCreateUser(intent);
-  const { organization, provider } = ctx.params;
+  const { provider } = ctx.params;
 
   if (options?.isCreationAllowed && createUserData) {
-    const orgToRegisterOn = await resolveOrganizationForUser({
-      organization,
-      createUserData,
-      serviceConfig,
-    });
+    const registration = await registrationForRequest(serviceConfig, ctx.params.requestId);
+    const orgToRegisterOn = registration?.organization;
 
     if (!orgToRegisterOn) {
       logger.error("Could not determine organization for registration (no default org available)");
